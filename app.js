@@ -9,17 +9,6 @@ const form = $("urlForm"), input = $("urlInput"), btn = $("generateBtn");
 const statusBox = $("status"), statusText = $("statusText"), errorBox = $("error");
 let result = null, activeTab = "combined";
 
-// --- Free trial: 1 generation per session (localStorage counter) ---
-const TRIAL_KEY = "reforgeui_used_count";
-const FREE_LIMIT = 5;
-function trialLeft() { return Math.max(0, FREE_LIMIT - (parseInt(localStorage.getItem(TRIAL_KEY) || "0", 10) || 0)); }
-function renderTrial() {
-  const left = trialLeft();
-  $("trialPill").textContent = left
-    ? left + " free generation" + (left > 1 ? "s" : "") + " left · no card required"
-    : "Free generations used · thanks for trying ReforgeUI";
-}
-renderTrial();
 
 document.querySelectorAll(".chip").forEach(c =>
   c.addEventListener("click", () => { input.value = c.dataset.url; form.requestSubmit(); }));
@@ -40,10 +29,6 @@ function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("");
-  if (!trialLeft()) {
-    setLoading(false); showError("Your free generations are used. Clear site data or come back later to try again.");
-    return;
-  }
   const url = input.value.trim();
   setLoading(true);
   try {
@@ -54,7 +39,6 @@ form.addEventListener("submit", async (e) => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ("Request failed (HTTP " + res.status + ")"));
     result = data;
-    localStorage.setItem(TRIAL_KEY, String(FREE_LIMIT - trialLeft() + 1)); renderTrial();
     renderResult(url);
   } catch (err) {
     showError(err.message || "Something went wrong. Please try another URL.");
