@@ -74,3 +74,5 @@ color:#140a02;font-weight:750;padding:12px 24px;border-radius:999px;transition:t
 @media(max-width:900px){.split{grid-template-columns:1fr}.frame-wrap{height:460px}}
 @media(max-width:640px){.url-form{flex-direction:column}.url-form button{width:100%}
 .topbar{padding:14px 18px}.trial-pill{display:none}.hero{padding-top:46px}}
+
+[hidden]{display:none!important}
