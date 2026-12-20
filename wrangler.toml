@@ -1,0 +1,6 @@
+name = "reforgeui"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# Secret (do NOT put the value here):
+#   npx wrangler secret put GEMINI_API_KEY
+# or Cloudflare Dashboard > Workers > reforgeui > Settings > Variables and Secrets
