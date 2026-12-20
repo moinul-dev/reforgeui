@@ -23,3 +23,5 @@ written from scratch by Gemini (layout/design analysis, not a raw copy).
 Standalone Worker instead: `npx wrangler deploy`, then
 `npx wrangler secret put GEMINI_API_KEY`, and set `API_BASE` in `app.js`
 to the Worker URL.
+
+Live: https://reforgeui.pages.dev
