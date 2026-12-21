@@ -92,7 +92,7 @@ Return ONLY valid JSON, no markdown fences:
 
 PAGE SUMMARY:
 ${JSON.stringify(summary, null, 1)}`;
-  let lastErr = "";
+  let lastErr = "", bestSmall = null;
   for (const model of MODELS) {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -108,10 +108,11 @@ ${JSON.stringify(summary, null, 1)}`;
     try {
       const out = JSON.parse(text.replace(/^```(?:json)?|```$/g, "").trim());
       if (out.html && out.css && out.html.length >= 3000) return out;
-      if (out.html && out.css) { lastErr = model + ": output too small, retrying fuller"; continue; }
+      if (out.html && out.css) { if (!bestSmall || out.html.length > bestSmall.html.length) bestSmall = out; lastErr = model + ": output too small, retrying fuller"; continue; }
       lastErr = `${model}: missing html/css`;
     } catch { lastErr = `${model}: invalid JSON`; }
   }
+  if (bestSmall) return bestSmall;
   throw new Error("Gemini generation failed (" + lastErr + ")");
 }
 
