@@ -84,7 +84,8 @@ Rules:
 - Modern CSS: variables, flex/grid, mobile-responsive with media queries. No frameworks, no JavaScript needed.
 - Match the color palette and typography mood from the summary.
 - Use short original placeholder-style copy inspired by the headings (do NOT reproduce long copyrighted text, logos or trademark assets; use CSS shapes/gradients instead of their images).
-- Make it look polished and complete, like a real landing page.
+- Make it look polished and COMPLETE: rebuild EVERY section from the outline (nav, hero, all content sections, cards, pricing/FAQ if present, footer). Do not stop at the hero.
+- Aim for a full page: substantial HTML (typically 6000+ characters) and detailed CSS (4000+ characters) with hover states and responsive breakpoints.
 
 Return ONLY valid JSON, no markdown fences:
 {"html": "<body content only, no <html>/<head>>", "css": "<full CSS>", "summary": "<2-3 sentences: what you rebuilt and key design choices>"}
@@ -106,7 +107,8 @@ ${JSON.stringify(summary, null, 1)}`;
     const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
     try {
       const out = JSON.parse(text.replace(/^```(?:json)?|```$/g, "").trim());
-      if (out.html && out.css) return out;
+      if (out.html && out.css && out.html.length >= 3000) return out;
+      if (out.html && out.css) { lastErr = model + ": output too small, retrying fuller"; continue; }
       lastErr = `${model}: missing html/css`;
     } catch { lastErr = `${model}: invalid JSON`; }
   }
