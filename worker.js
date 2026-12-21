@@ -43,6 +43,18 @@ function analyze(html, url) {
     .map(m => `${m[1]}.${m[2].split(/\s+/)[0]}`))].slice(0, 25);
   const bodyText = strip(html.replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " "));
+  // Simplified DOM outline (tag + class) so the model can mirror structure
+  const outline = [...html.matchAll(/<(header|nav|main|section|article|aside|footer|div|ul|form|h1|h2|button|a)\b([^>]*)>/gi)]
+    .map(m => {
+      const cls = (m[2].match(/class="([^"]{0,50})"/) || [])[1] || "";
+      return m[1].toLowerCase() + (cls ? "." + cls.split(/\s+/).slice(0, 2).join(".") : "");
+    }).slice(0, 120);
+  const cssVars = {};
+  for (const m of html.matchAll(/(--[a-zA-Z0-9-]+)\s*:\s*([^;]{1,60});/g)) cssVars[m[1]] = m[2].trim();
+  const styleBlocks = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)]
+    .map(m => m[1]).join("\n").slice(0, 6000);
+  const stylesheetUrls = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/gi)]
+    .map(m => m[1]).slice(0, 3);
   return {
     url: url.href,
     title: strip((head.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || ""),
@@ -55,14 +67,18 @@ function analyze(html, url) {
     navLinks: pick(html, /<a[^>]*>([\s\S]{1,60}?)<\/a>/gi, 20),
     buttons: pick(html, /<button[^>]*>([\s\S]*?)<\/button>/gi, 10),
     imageAlts: [...html.matchAll(/<img[^>]+alt="([^"]{2,80})"/gi)].map(m => m[1]).slice(0, 10),
-    sections, topColors, fonts,
+    sections, topColors, fonts, outline, cssVars, styleBlocks, stylesheetUrls,
     textSample: bodyText.slice(0, 3500),
   };
 }
 
 async function gemini(env, summary) {
   const prompt = `You are a senior front-end developer. Below is a structured summary of a public web page's layout and design.
-Write BRAND-NEW, clean HTML and CSS from scratch that recreates a similar layout, structure and visual feel.
+Write BRAND-NEW, clean HTML and CSS from scratch that recreates the SAME layout, structure and visual design as closely as possible.
+Fidelity rules (most important):
+- Mirror the DOM outline order: same sections in same order, same nav items count, same hero composition, same card/grid counts.
+- Use the exact color palette (topColors + cssVars) and font mood from the summary; match dark/light theme, border radius, spacing rhythm and button styles from styleBlocks/linkedCss.
+- Match proportions: hero height feel, container width, heading sizes relative to body text.
 Rules:
 - Semantic HTML5 (header/nav/main/section/footer), well-indented, comments per section.
 - Modern CSS: variables, flex/grid, mobile-responsive with media queries. No frameworks, no JavaScript needed.
@@ -121,6 +137,17 @@ export async function handleRecode(request, env) {
   }
 
   const summary = analyze(html, url);
+  // Pull up to 2 linked stylesheets for real design tokens (best effort)
+  summary.linkedCss = "";
+  for (const href of summary.stylesheetUrls.slice(0, 2)) {
+    try {
+      const cssUrl = new URL(href, url);
+      if (!validateUrl(cssUrl.href)) continue;
+      const r = await fetch(cssUrl.href, { headers: { "User-Agent": "Mozilla/5.0 (compatible; ReforgeUI/1.0)" } });
+      if (r.ok) summary.linkedCss += (await r.text()).slice(0, 5000) + "\n";
+    } catch { /* ignore */ }
+  }
+  delete summary.stylesheetUrls;
   try {
     const out = await gemini(env, summary);
     const combined = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${summary.title || "Reforged Page"}</title>\n<style>\n${out.css}\n</style>\n</head>\n<body>\n${out.html}\n</body>\n</html>`;
