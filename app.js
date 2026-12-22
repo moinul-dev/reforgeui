@@ -15,13 +15,23 @@ document.querySelectorAll(".chip").forEach(c =>
 
 const STEPS = ["Fetching layout…", "Analyzing design…", "Writing clean HTML & CSS…"];
 let stepTimer = null;
+const stepEls = document.querySelectorAll("#statusSteps li");
+const btnLabel = $("generateLabel");
+function paintStep(i) {
+  statusText.textContent = STEPS[i];
+  stepEls.forEach((el, j) => {
+    el.classList.toggle("active", j === i);
+    el.classList.toggle("done", j < i);
+  });
+}
 function setLoading(on) {
   btn.disabled = on;
+  if (btnLabel) btnLabel.textContent = on ? "Generating…" : "Generate Clean Code";
   statusBox.hidden = !on;
   clearInterval(stepTimer);
   if (on) {
-    let i = 0; statusText.textContent = STEPS[0];
-    stepTimer = setInterval(() => { i = Math.min(i + 1, STEPS.length - 1); statusText.textContent = STEPS[i]; }, 4500);
+    let i = 0; paintStep(0);
+    stepTimer = setInterval(() => { i = Math.min(i + 1, STEPS.length - 1); paintStep(i); }, 4500);
   }
 }
 function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
@@ -71,7 +81,20 @@ function showTab(tab) {
   activeTab = tab;
   document.querySelectorAll(".code-tabs > button").forEach(x =>
     x.classList.toggle("active", x.dataset.tab === tab));
-  $("codeView").textContent = codeFor(tab);
+  const code = codeFor(tab) || "";
+  const view = $("codeView");
+  view.textContent = "";
+  const frag = document.createDocumentFragment();
+  code.replace(/\n$/, "").split("\n").forEach((line) => {
+    const span = document.createElement("span");
+    span.className = "ln";
+    span.textContent = line || " ";
+    frag.appendChild(span);
+  });
+  view.appendChild(frag);
+  const meta = $("codeMeta");
+  if (meta) meta.textContent =
+    code.split("\n").length + " lines · " + (new Blob([code]).size / 1024).toFixed(1) + " KB";
 }
 document.querySelectorAll(".code-tabs > button").forEach(b =>
   b.addEventListener("click", () => result && showTab(b.dataset.tab)));
@@ -95,3 +118,7 @@ $("downloadBtn").addEventListener("click", () => {
   a.href = URL.createObjectURL(blob); a.download = "index.html"; a.click();
   URL.revokeObjectURL(a.href);
 });
+
+// --- CTA: jump back to the URL field ---
+const cta = $("ctaFocus");
+if (cta) cta.addEventListener("click", () => setTimeout(() => input.focus(), 450));

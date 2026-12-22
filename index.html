@@ -5,39 +5,89 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ReforgeUI — Turn any website into clean HTML & CSS</title>
 <meta name="description" content="Paste a public website URL. ReforgeUI analyzes its layout and design, then writes brand-new, clean, responsive HTML & CSS from scratch.">
+<meta name="theme-color" content="#0c0a09">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a1a'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='800' text-anchor='middle' fill='%23140a02'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
-  <a class="logo" href="#"><span class="logo-mark">R</span>Reforge<span class="logo-accent">UI</span></a>
-  <div class="trial-pill" id="trialPill">Free to use · no card required</div>
+  <a class="logo" href="#" aria-label="ReforgeUI home"><span class="logo-mark">R</span><span class="logo-word">Reforge<span class="logo-accent">UI</span></span></a>
+  <nav class="topnav" aria-label="Page">
+    <a href="#how">How it works</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="trial-pill" id="trialPill"><span class="pill-dot" aria-hidden="true"></span>Free to use · no card required</div>
 </header>
 
 <main>
   <section class="hero">
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>URL → clean HTML &amp; CSS</p>
     <h1>Any website in.<br><span class="grad">Clean code out.</span></h1>
-    <p>Paste a public URL — ReforgeUI studies the layout, colors and typography, then writes brand-new, readable, responsive HTML &amp; CSS from scratch. Perfect for learning, freelancing and rebuilding fast.</p>
+    <p class="lede">Paste a public URL — ReforgeUI studies the layout, colors and typography, then writes brand-new, readable, responsive HTML &amp; CSS from scratch. Perfect for learning, freelancing and rebuilding fast.</p>
     <form class="url-form" id="urlForm">
-      <input id="urlInput" type="url" required placeholder="https://example.com" autocomplete="off" spellcheck="false">
-      <button id="generateBtn" type="submit">Generate Clean Code</button>
+      <svg class="url-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <label class="sr-only" for="urlInput">Website URL</label>
+      <input id="urlInput" type="url" required placeholder="https://example.com" autocomplete="off" spellcheck="false" inputmode="url">
+      <button id="generateBtn" type="submit"><span id="generateLabel">Generate Clean Code</span><span class="btn-arrow" aria-hidden="true">→</span></button>
     </form>
-    <div class="examples">Try:
+    <div class="examples"><span>Try:</span>
       <button type="button" class="chip" data-url="https://example.com">example.com</button>
       <button type="button" class="chip" data-url="https://moinul-studio.pages.dev">moinul-studio.pages.dev</button>
       <button type="button" class="chip" data-url="https://paybridge-global.pages.dev">paybridge-global.pages.dev</button>
     </div>
-    <div class="status" id="status" hidden>
-      <div class="spinner"></div><span id="statusText">Fetching layout…</span>
+    <ul class="trust-row">
+      <li>No sign-up</li><li>No card</li><li>Unlimited generations</li><li>Copy or download</li>
+    </ul>
+    <div class="status" id="status" hidden role="status" aria-live="polite">
+      <div class="status-card">
+        <div class="status-head"><div class="spinner" aria-hidden="true"></div><span id="statusText">Fetching layout…</span></div>
+        <ol class="status-steps" id="statusSteps">
+          <li data-step="0" class="active">Fetch</li>
+          <li data-step="1">Analyze</li>
+          <li data-step="2">Write code</li>
+        </ol>
+        <div class="status-bar" aria-hidden="true"><span></span></div>
+        <p class="status-note">This can take up to a minute — keep this tab open.</p>
+      </div>
     </div>
-    <div class="error" id="error" hidden></div>
+    <div class="error" id="error" hidden role="alert"></div>
+  </section>
+
+  <section class="showcase" aria-label="Example of generated output">
+    <div class="showcase-grid">
+      <div class="show-pane">
+        <div class="show-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="show-title">layout preview</span><span class="show-tag">responsive</span></div>
+        <div class="wire" aria-hidden="true">
+          <div class="wire-nav"><span class="wire-logo"></span><span class="wire-links"><i></i><i></i><i></i></span><span class="wire-cta"></span></div>
+          <div class="wire-hero"><span class="wire-h w70"></span><span class="wire-h grad-line w55"></span><span class="wire-p w80"></span><span class="wire-p w60"></span><span class="wire-btn"></span></div>
+          <div class="wire-cards"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+      <div class="show-pane code-pane">
+        <div class="show-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="show-title">index.html</span><span class="show-tag accent">generated</span></div>
+        <pre class="show-code" aria-hidden="true"><code><span class="c-com">&lt;!-- Hero --&gt;</span>
+<span class="c-tag">&lt;section</span> <span class="c-attr">class</span>=<span class="c-str">"hero"</span><span class="c-tag">&gt;</span>
+  <span class="c-tag">&lt;h1&gt;</span>Build something
+    people remember.<span class="c-tag">&lt;/h1&gt;</span>
+  <span class="c-tag">&lt;p&gt;</span>Clean, semantic markup —
+    no minified bundles.<span class="c-tag">&lt;/p&gt;</span>
+  <span class="c-tag">&lt;a</span> <span class="c-attr">class</span>=<span class="c-str">"btn"</span> <span class="c-attr">href</span>=<span class="c-str">"#start"</span><span class="c-tag">&gt;</span>
+    Get started <span class="c-tag">&lt;/a&gt;</span>
+<span class="c-tag">&lt;/section&gt;</span></code></pre>
+      </div>
+    </div>
+    <p class="showcase-note">Illustration of the output style — semantic sections, commented, ready to edit.</p>
   </section>
 
   <section class="workspace" id="workspace" hidden>
     <div class="ws-head">
-      <h2 id="resultTitle">Result</h2>
+      <div>
+        <p class="ws-eyebrow">Result</p>
+        <h2 id="resultTitle">Result</h2>
+      </div>
       <div class="screen-switch" role="tablist" aria-label="Preview width">
         <button data-w="100%" class="active">Desktop</button>
         <button data-w="768px">Tablet · 768</button>
@@ -47,12 +97,12 @@
     <p class="summary" id="summary"></p>
     <div class="split">
       <figure class="pane">
-        <figcaption>Original website</figcaption>
+        <figcaption><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Original website</figcaption>
         <div class="frame-wrap"><iframe id="originalFrame" title="Original website preview" sandbox="allow-scripts allow-same-origin" loading="lazy"></iframe></div>
         <p class="frame-note">Blank? Some sites block embedding — the analysis still works.</p>
       </figure>
-      <figure class="pane">
-        <figcaption>Generated ReforgeUI preview</figcaption>
+      <figure class="pane pane-generated">
+        <figcaption><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Generated ReforgeUI preview<span class="pane-badge">live</span></figcaption>
         <div class="frame-wrap"><iframe id="generatedFrame" title="Generated preview" sandbox="allow-scripts"></iframe></div>
         <p class="frame-note">Rendered live from the generated code below.</p>
       </figure>
@@ -60,19 +110,38 @@
 
     <div class="code-box">
       <div class="code-tabs">
+        <span class="dots code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <button data-tab="combined" class="active">Combined HTML</button>
         <button data-tab="html">HTML Only</button>
         <button data-tab="css">CSS Only</button>
+        <span class="code-meta" id="codeMeta"></span>
         <span class="code-actions">
           <button id="copyBtn">Copy Code</button>
-          <button id="downloadBtn">Download index.html</button>
+          <button id="downloadBtn" class="primary-action">Download index.html</button>
         </span>
       </div>
       <pre class="code-view"><code id="codeView"></code></pre>
     </div>
   </section>
 
-  <section class="faq">
+  <section class="how" id="how">
+    <p class="section-eyebrow">How it works</p>
+    <h2>From URL to editable code in three steps</h2>
+    <div class="steps-grid">
+      <article class="step-card"><span class="step-num">01</span><h3>Paste a public URL</h3><p>Any public page works — a landing page, portfolio or product site. No sign-up, no card.</p></article>
+      <article class="step-card"><span class="step-num">02</span><h3>ReforgeUI analyzes it</h3><p>Layout hierarchy, colors, spacing and typography are studied server-side — even if the site blocks embedding.</p></article>
+      <article class="step-card"><span class="step-num">03</span><h3>Get fresh, clean code</h3><p>Brand-new semantic HTML &amp; CSS, commented by section. Preview it at desktop, tablet and mobile widths, then copy or download.</p></article>
+    </div>
+    <div class="features-grid">
+      <article class="feature"><h3>Semantic &amp; readable</h3><p>Real sections, headings and landmarks — not a minified production bundle.</p></article>
+      <article class="feature"><h3>Responsive by default</h3><p>Layouts adapt from wide desktop down to a 390px phone screen.</p></article>
+      <article class="feature"><h3>Commented by section</h3><p>Every block is labeled, so you can find and edit parts fast.</p></article>
+      <article class="feature"><h3>Yours to build on</h3><p>Copy a tab or download one self-contained <code>index.html</code> and keep going.</p></article>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <p class="section-eyebrow">FAQ</p>
     <h2>How ReforgeUI helps</h2>
     <details><summary>Is this a copy-paste of the original site?</summary>
       <p>No. ReforgeUI analyzes the layout hierarchy, colors and typography, then AI writes fresh, semantic HTML &amp; CSS from scratch — commented by section, easy to read and edit. It does not download the site's assets or reproduce its copyrighted text and logos.</p></details>
@@ -83,13 +152,19 @@
     <details><summary>Is it free?</summary>
       <p>Yes — free to use, no card and no sign-up. Generate as many layouts as you need.</p></details>
   </section>
+
+  <section class="cta-band">
+    <h2>See a layout you like?<br><span class="grad">Reforge it clean.</span></h2>
+    <a class="cta-btn" href="#urlInput" id="ctaFocus">Paste a URL to start <span aria-hidden="true">↑</span></a>
+  </section>
 </main>
 
 <footer>
+  <a class="logo footer-logo" href="#"><span class="logo-mark">R</span><span class="logo-word">Reforge<span class="logo-accent">UI</span></span></a>
   <span>ReforgeUI — rebuild layouts cleanly.</span>
   <span>Built with Cloudflare Pages + Workers + Gemini</span>
 </footer>
-<div class="toast" id="toast">Copied!</div>
+<div class="toast" id="toast" role="status">Copied!</div>
 <script src="app.js"></script>
 </body>
 </html>
