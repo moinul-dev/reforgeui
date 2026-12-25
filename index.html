@@ -5,6 +5,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ReforgeUI — Turn any website into clean HTML & CSS</title>
 <meta name="description" content="Paste a public website URL. ReforgeUI analyzes its layout and design, then writes brand-new, clean, responsive HTML & CSS from scratch.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://reforgeui.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ReforgeUI">
+<meta property="og:title" content="ReforgeUI — Turn any website into clean HTML & CSS">
+<meta property="og:description" content="Paste a public website URL. ReforgeUI analyzes its layout and design, then writes brand-new, clean, responsive HTML & CSS from scratch.">
+<meta property="og:url" content="https://reforgeui.pages.dev/">
+<meta property="og:image" content="https://reforgeui.pages.dev/og-image">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ReforgeUI — Any website in. Clean code out.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ReforgeUI — Turn any website into clean HTML & CSS">
+<meta name="twitter:description" content="Paste a public website URL. ReforgeUI analyzes its layout and design, then writes brand-new, clean, responsive HTML & CSS from scratch.">
+<meta name="twitter:image" content="https://reforgeui.pages.dev/og-image">
+<meta name="twitter:image:alt" content="ReforgeUI — Any website in. Clean code out.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": "ReforgeUI",
+      "url": "https://reforgeui.pages.dev/"
+    },
+    {
+      "@type": "WebApplication",
+      "name": "ReforgeUI",
+      "url": "https://reforgeui.pages.dev/",
+      "description": "Paste a public website URL. ReforgeUI analyzes its layout and design, then writes brand-new, clean, responsive HTML & CSS from scratch.",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (web browser)",
+      "isAccessibleForFree": true,
+      "image": "https://reforgeui.pages.dev/og-image",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is this a copy-paste of the original site?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. ReforgeUI analyzes the layout hierarchy, colors and typography, then AI writes fresh, semantic HTML & CSS from scratch — commented by section, easy to read and edit. It does not download the site's assets or reproduce its copyrighted text and logos."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Who is it for?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Freelancers who need a fast starting point for a client demo, and learners who want to see how a real layout is structured in clean code instead of minified production bundles."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why is the original preview sometimes blank?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Many sites send headers that block being embedded in iframes. The server-side analysis still reads the page, so generation works even when the preview is blank."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is it free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes — free to use, no card and no sign-up. Generate as many layouts as you need."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <meta name="theme-color" content="#0c0a09">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a1a'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='800' text-anchor='middle' fill='%23140a02'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,10 +95,10 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="logo" href="#" aria-label="ReforgeUI home"><span class="logo-mark">R</span><span class="logo-word">Reforge<span class="logo-accent">UI</span></span></a>
+  <a class="logo" href="/" aria-label="ReforgeUI home"><img class="logo-mark" src="logo.svg" alt="ReforgeUI logo" width="34" height="34"><span class="logo-word">Reforge<span class="logo-accent">UI</span></span></a>
   <nav class="topnav" aria-label="Page">
-    <a href="#how">How it works</a>
-    <a href="#faq">FAQ</a>
+    <a href="/#how">How it works</a>
+    <a href="/#faq">FAQ</a>
   </nav>
   <div class="trial-pill" id="trialPill"><span class="pill-dot" aria-hidden="true"></span>Free to use · no card required</div>
 </header>
@@ -155,12 +236,18 @@
 
   <section class="cta-band">
     <h2>See a layout you like?<br><span class="grad">Reforge it clean.</span></h2>
-    <a class="cta-btn" href="#urlInput" id="ctaFocus">Paste a URL to start <span aria-hidden="true">↑</span></a>
+    <a class="cta-btn" href="/#urlInput" id="ctaFocus">Paste a URL to start <span aria-hidden="true">↑</span></a>
   </section>
 </main>
 
 <footer>
-  <a class="logo footer-logo" href="#"><span class="logo-mark">R</span><span class="logo-word">Reforge<span class="logo-accent">UI</span></span></a>
+  <a class="logo footer-logo" href="/" aria-label="ReforgeUI home"><img class="logo-mark" src="logo.svg" alt="ReforgeUI logo" width="28" height="28"><span class="logo-word">Reforge<span class="logo-accent">UI</span></span></a>
+  <nav class="footer-nav" aria-label="Footer">
+    <a href="/">Home</a>
+    <a href="/#how">How it works</a>
+    <a href="/#faq">FAQ</a>
+    <a href="/#urlInput">Generate clean code</a>
+  </nav>
   <span>ReforgeUI — rebuild layouts cleanly.</span>
   <span>Built with Cloudflare Pages + Workers + Gemini</span>
 </footer>

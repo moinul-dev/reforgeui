@@ -210,6 +210,10 @@ transition:transform .15s,box-shadow .15s}
 footer{display:flex;justify-content:space-between;align-items:center;gap:14px 28px;flex-wrap:wrap;
 color:var(--faint);font-size:13.5px;padding:34px 28px;border-top:1px solid var(--line);margin-top:64px}
 .footer-logo{font-size:17px}.footer-logo .logo-mark{width:28px;height:28px;font-size:15px;border-radius:8px}
+img.logo-mark{display:block;object-fit:cover}
+.footer-nav{display:flex;gap:6px 20px;flex-wrap:wrap;justify-content:center}
+.footer-nav a{color:var(--muted);font-weight:600;transition:color .15s}
+.footer-nav a:hover{color:var(--text)}
 .toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,80px);opacity:0;
 background:linear-gradient(135deg,var(--accent),var(--accent2));color:#140a02;font-weight:750;
 padding:12px 26px;border-radius:999px;transition:transform .3s,opacity .3s;z-index:60;box-shadow:var(--shadow);pointer-events:none}
