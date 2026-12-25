@@ -779,11 +779,14 @@ const PNG_BASE64 =
   "WIutwForgbW+AqtaFVjtAOtTvBkzMFhnUc3u4P7ni5hHQBcCKxLrF0iIpYP1WwGsZ0mwVgtgrWWBxROrAqta3bP+fxHVhLQ+aDHi" +
   "AAAAAElFTkSuQmCC";
 
-export const onRequestGet = () => {
+export const onRequest = ({ request }) => {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405 });
+  }
   const binary = atob(PNG_BASE64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Response(bytes, {
+  return new Response(request.method === "HEAD" ? null : bytes, {
     headers: {
       "Content-Type": "image/png",
       "Content-Length": String(bytes.length),
