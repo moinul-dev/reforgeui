@@ -24,4 +24,4 @@ Standalone Worker instead: `npx wrangler deploy`, then
 `npx wrangler secret put GEMINI_API_KEY`, and set `API_BASE` in `app.js`
 to the Worker URL.
 
-Live: https://reforgeui.pages.dev
+Live: https://reforgeui.moinulstudio.xyz
