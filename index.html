@@ -90,8 +90,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a1a'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='800' text-anchor='middle' fill='%23140a02'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>(function(){try{var t=new URLSearchParams(location.search).get('theme')||localStorage.getItem('theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
 </head>
 <body>
 <header class="topbar">
@@ -100,7 +101,7 @@
     <a href="/#how">How it works</a>
     <a href="/#faq">FAQ</a>
   </nav>
-  <div class="trial-pill" id="trialPill"><span class="pill-dot" aria-hidden="true"></span>Free to use · no card required</div>
+  <div class="trial-tag" id="trialPill"><span class="tag-dot" aria-hidden="true"></span>Free to use · no card required</div>
 </header>
 
 <main>
@@ -115,9 +116,9 @@
       <button id="generateBtn" type="submit"><span id="generateLabel">Generate Clean Code</span><span class="btn-arrow" aria-hidden="true">→</span></button>
     </form>
     <div class="examples"><span>Try:</span>
-      <button type="button" class="chip" data-url="https://example.com">example.com</button>
-      <button type="button" class="chip" data-url="https://moinulstudio.xyz">moinulstudio.xyz</button>
-      <button type="button" class="chip" data-url="https://paybridge.moinulstudio.xyz">paybridge.moinulstudio.xyz</button>
+      <button type="button" class="example-link" data-url="https://example.com">example.com</button>
+      <button type="button" class="example-link" data-url="https://moinulstudio.xyz">moinulstudio.xyz</button>
+      <button type="button" class="example-link" data-url="https://paybridge.moinulstudio.xyz">paybridge.moinulstudio.xyz</button>
     </div>
     <ul class="trust-row">
       <li>No sign-up</li><li>No card</li><li>Unlimited generations</li><li>Copy or download</li>
@@ -150,14 +151,14 @@
       <div class="show-pane code-pane">
         <div class="show-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="show-title">index.html</span><span class="show-tag accent">generated</span></div>
         <pre class="show-code" aria-hidden="true"><code><span class="c-com">&lt;!-- Hero --&gt;</span>
-<span class="c-tag">&lt;section</span> <span class="c-attr">class</span>=<span class="c-str">"hero"</span><span class="c-tag">&gt;</span>
-  <span class="c-tag">&lt;h1&gt;</span>Build something
-    people remember.<span class="c-tag">&lt;/h1&gt;</span>
-  <span class="c-tag">&lt;p&gt;</span>Clean, semantic markup —
-    no minified bundles.<span class="c-tag">&lt;/p&gt;</span>
-  <span class="c-tag">&lt;a</span> <span class="c-attr">class</span>=<span class="c-str">"btn"</span> <span class="c-attr">href</span>=<span class="c-str">"#start"</span><span class="c-tag">&gt;</span>
-    Get started <span class="c-tag">&lt;/a&gt;</span>
-<span class="c-tag">&lt;/section&gt;</span></code></pre>
+<span class="c-tag ct-a">&lt;section</span> <span class="c-attr">class</span>=<span class="c-str">"hero"</span><span class="c-tag ct-b">&gt;</span>
+  <span class="c-tag ct-c">&lt;h1&gt;</span>Build something
+    people remember.<span class="c-tag ct-a">&lt;/h1&gt;</span>
+  <span class="c-tag ct-b">&lt;p&gt;</span>Clean, semantic markup —
+    no minified bundles.<span class="c-tag ct-c">&lt;/p&gt;</span>
+  <span class="c-tag ct-a">&lt;a</span> <span class="c-attr">class</span>=<span class="c-str">"btn"</span> <span class="c-attr">href</span>=<span class="c-str">"#start"</span><span class="c-tag ct-b">&gt;</span>
+    Get started <span class="c-tag ct-c">&lt;/a&gt;</span>
+<span class="c-tag ct-a">&lt;/section&gt;</span></code></pre>
       </div>
     </div>
     <p class="showcase-note">Illustration of the output style — semantic sections, commented, ready to edit.</p>
@@ -183,7 +184,7 @@
         <p class="frame-note">Blank? Some sites block embedding — the analysis still works.</p>
       </figure>
       <figure class="pane pane-generated">
-        <figcaption><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Generated ReforgeUI preview<span class="pane-badge">live</span></figcaption>
+        <figcaption><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Generated ReforgeUI preview<span class="pane-tag">live</span></figcaption>
         <div class="frame-wrap"><iframe id="generatedFrame" title="Generated preview" sandbox="allow-scripts"></iframe></div>
         <p class="frame-note">Rendered live from the generated code below.</p>
       </figure>
@@ -253,5 +254,7 @@
 </footer>
 <div class="toast" id="toast" role="status">Copied!</div>
 <script src="app.js"></script>
+<button type="button" class="theme-toggle" aria-label="Switch colour theme" title="Light / dark">◐ <span>Dark</span></button>
+<script>(function(){var b=document.querySelector('.theme-toggle');function s(){var d=document.documentElement.dataset.theme==='dark';b.querySelector('span').textContent=d?'Light':'Dark';b.setAttribute('aria-pressed',d?'true':'false');}s();b.addEventListener('click',function(){var d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d;try{localStorage.setItem('theme',d);}catch(e){}s();});})();</script>
 </body>
 </html>
