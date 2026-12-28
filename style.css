@@ -122,7 +122,7 @@ color:var(--muted);border:1px solid var(--line);padding:3px 9px;border-radius:99
 .wire-cards span{height:74px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);display:block}
 .show-code{padding:20px 22px;overflow-x:auto}
 .show-code code{font:13px/1.75 "JetBrains Mono",monospace;color:#e8ddd2;white-space:pre}
-.c-com{color:#7d7268;font-style:italic}.c-tag{color:#ff9d5c}.c-attr{color:#ffd9a8}.c-str{color:#a8d8a8}
+.c-com{color:#a89a8a;font-style:italic}.c-tag{color:#ff9d5c}.c-attr{color:#ffd9a8}.c-str{color:#a8d8a8}
 .showcase-note{text-align:center;color:var(--faint);font-size:13px;margin-top:16px}
 
 /* ---------- Workspace / result ---------- */
@@ -244,12 +244,12 @@ html{scroll-behavior:auto}}
 /* ===== Batch C redesign: Brutalist workshop (HumanForge: Brutalist Concrete + Workshop Manual) =====
    Concrete paper, ink borders, safety orange, mono labels, hard offset shadows. Design only. */
 :root{--bg:#e9e4d8;--panel:#f4efe3;--panel2:#efe8d8;--panel3:#e3dac6;--line:#191713;--line-strong:#191713;
---text:#191713;--muted:#4c463c;--faint:#6d6557;--accent:#c24e02;--accent2:#9c3418;--accent-soft:#f6ddc9;
+--text:#191713;--muted:#4c463c;--faint:#6d6557;--accent:#a63e00;--accent2:#8f2f14;--accent-soft:#f6ddc9;
 --shadow:8px 8px 0 #191713;--radius:0;--paper:#f4efe3;--ink:#191713}
 body{background:var(--bg);color:var(--text);font-family:Archivo,system-ui,sans-serif;
 background-image:linear-gradient(rgba(25,23,19,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(25,23,19,.055) 1px,transparent 1px);
 background-size:56px 56px}
-::selection{background:#c24e02;color:#fff}
+::selection{background:#a63e00;color:#fff}
 code,.url-form input,.chip,.example-link{font-family:"IBM Plex Mono",monospace}
 .topbar{background:var(--paper);border-bottom:3px solid var(--ink);backdrop-filter:none;padding:14px 22px}
 .logo{text-transform:uppercase;letter-spacing:.01em}
@@ -325,3 +325,8 @@ background:#221e18!important;border-color:#f4efe3!important;box-shadow:6px 6px 0
 html[data-theme=dark] footer{border-top-color:#f4efe3}
 html[data-theme=dark] .theme-toggle{background:#221e18;color:#ffd60a;border-color:#ffd60a;box-shadow:4px 4px 0 #000}
 @media(max-width:640px){html[data-theme=dark] .url-form button{border-top-color:#f4efe3}}
+
+/* audit: dark CTA text + larger example tap targets */
+html[data-theme=dark] .cta-btn{color:#171410}
+.example-link{padding:8px 4px;min-height:36px}
+.footer-nav a{display:inline-block;padding:6px 2px}

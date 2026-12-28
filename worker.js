@@ -116,9 +116,26 @@ ${JSON.stringify(summary, null, 1)}`;
   throw new Error("Gemini generation failed (" + lastErr + ")");
 }
 
+// Per-IP anti-abuse throttle (isolate-local). Generous on purpose: the
+// product promise is unlimited generations; this only stops quota-draining
+// bursts against the shared free Gemini allocation.
+const hits = new Map();
+function rateLimited(ip) {
+  const now = Date.now(), WINDOW = 10 * 60 * 1000, MAX = 12;
+  const arr = (hits.get(ip) || []).filter((t) => now - t < WINDOW);
+  if (arr.length >= MAX) { hits.set(ip, arr); return true; }
+  arr.push(now); hits.set(ip, arr);
+  if (hits.size > 5000) hits.clear();
+  return false;
+}
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
 export async function handleRecode(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (request.method !== "POST") return json({ error: "POST only" }, 405);
+  if (rateLimited(request.headers.get("cf-connecting-ip") || "unknown")) {
+    return json({ error: "Too many generations in a short time. Please wait a few minutes and try again." }, 429);
+  }
   if (!env.GEMINI_API_KEY) return json({ error: "GEMINI_API_KEY secret is not set on the Worker." }, 500);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
@@ -131,6 +148,8 @@ export async function handleRecode(request, env) {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; ReforgeUI/1.0)", "Accept": "text/html" },
       redirect: "follow",
     });
+    // A public URL must not redirect us into a private/internal address.
+    if (res.url && !validateUrl(res.url)) return json({ error: "That URL redirects to a non-public address." }, 400);
     if (!res.ok) return json({ error: `Target site returned HTTP ${res.status}. It may block bots.` }, 502);
     const type = res.headers.get("content-type") || "";
     if (!type.includes("html")) return json({ error: "That URL is not an HTML page." }, 400);
@@ -153,7 +172,7 @@ export async function handleRecode(request, env) {
   delete summary.stylesheetUrls;
   try {
     const out = await gemini(env, summary);
-    const combined = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${summary.title || "Reforged Page"}</title>\n<style>\n${out.css}\n</style>\n</head>\n<body>\n${out.html}\n</body>\n</html>`;
+    const combined = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escHtml(summary.title || "Reforged Page")}</title>\n<style>\n${out.css}\n</style>\n</head>\n<body>\n${out.html}\n</body>\n</html>`;
     return json({ html: out.html, css: out.css, combined_html: combined,
                   summary: out.summary || "", source: { title: summary.title, url: url.href } });
   } catch (e) {
