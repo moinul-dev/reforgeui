@@ -490,6 +490,93 @@ footer a{color:var(--accent-ink)}
   .bp-actions .btn-forge,.bp-actions .btn-ghost{width:100%}
 }
 
+
+/* ---------- Pro / pricing / claim / client CTA ---------- */
+.stamp-pro{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#140a02}
+.btn-pro{border-style:dashed}
+.pro-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;
+  border:2.5px dashed var(--ink);background:var(--accent-soft);padding:13px 15px}
+.pro-strip-label{font-weight:800;text-transform:uppercase;font-size:13px}
+.pro-select{background:var(--panel);color:var(--ink);border:2.5px solid var(--ink);
+  font:700 13px "IBM Plex Mono",monospace;padding:8px}
+.pro-strip-note{margin-top:0;flex:1;min-width:200px}
+.pro-panel{margin-top:26px;background:var(--paper);border:3px solid var(--ink);
+  box-shadow:var(--shadow-sm);padding:20px 18px 24px}
+.license-row{margin-bottom:16px}
+.license-input-row{display:flex;gap:9px;flex-wrap:wrap}
+.license-input-row input{flex:1;min-width:220px;background:var(--panel);border:2.5px solid var(--ink);
+  color:var(--text);font:700 14px "IBM Plex Mono",monospace;padding:11px 13px;text-transform:uppercase}
+.license-input-row input:focus{outline:0;box-shadow:5px 5px 0 var(--accent)}
+.pro-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 4px}
+.import-label{display:inline-flex;align-items:center;cursor:pointer}
+.pages-box{margin-top:20px;border-top:2.5px dashed var(--ink);padding-top:16px}
+.pages-box h3{font-size:15px;font-weight:900;text-transform:uppercase;margin-bottom:10px}
+.pages-list{display:flex;gap:9px;flex-wrap:wrap}
+.pages-list button.active{background:var(--ink);color:var(--yellow)}
+html[data-theme="dark"] .pages-list button.active{color:#171410}
+.github-box{margin-top:20px;border:2.5px solid var(--ink);background:var(--panel);padding:14px 16px}
+.github-box summary{font-weight:800;cursor:pointer}
+.github-body{margin-top:12px;display:grid;gap:8px}
+.github-body input{background:var(--paper);border:2.5px solid var(--ink);color:var(--text);
+  font:500 14px "IBM Plex Mono",monospace;padding:11px 13px;width:100%}
+.github-body input:focus{outline:0;box-shadow:5px 5px 0 var(--accent)}
+.github-warning{border:2.5px solid var(--bad);background:var(--bad-soft);color:var(--text);
+  padding:12px 14px;font-size:14px;line-height:1.6}
+.client-cta{margin-top:26px;display:grid;gap:18px;background:var(--ink);color:var(--paper);
+  border:3px solid var(--ink);box-shadow:var(--shadow-sm);padding:24px 20px}
+html[data-theme="dark"] .client-cta{background:var(--yellow);color:#171410}
+.client-cta h3{font-size:clamp(20px,4.5vw,27px);font-weight:900;text-transform:uppercase;line-height:1.15;margin-bottom:9px}
+.client-cta p{font-size:15px;line-height:1.65;max-width:720px}
+.client-cta-btns{display:flex;gap:11px;flex-wrap:wrap;align-items:center}
+.client-cta .cta-btn,.price-cta-btns .cta-btn{font-size:13px;padding:13px 18px;text-decoration:none}
+.cta-btn-wa{background:#25d366;color:#0b2e1a}
+.cta-btn-mail{background:var(--paper);color:#191713}
+.pricing{max-width:1120px;margin:84px auto 0;scroll-margin-top:96px}
+.pricing h2{text-align:center}
+.pricing-lede{text-align:center;color:var(--muted);max-width:680px;margin:14px auto 0;font-size:15.5px}
+.pricing-grid{display:grid;gap:16px;margin-top:38px}
+.price-card{background:var(--paper);border:2.5px solid var(--ink);box-shadow:6px 6px 0 var(--ink);
+  padding:24px;display:flex;flex-direction:column;gap:12px}
+.price-card-pro{border-width:3.5px;box-shadow:8px 8px 0 var(--accent)}
+.price-name{font:700 13px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.06em;
+  display:flex;align-items:center;gap:9px}
+.price-amount{font-size:34px;font-weight:900;line-height:1.05}
+.price-amount small{font-size:13px;font-weight:700;color:var(--faint)}
+.price-list{list-style:none;display:grid;gap:8px;color:var(--muted);font-size:14.5px;line-height:1.55;flex:1}
+.price-list li::before{content:"◆";color:var(--accent-ink);font-size:9px;margin-right:9px;vertical-align:2px}
+.price-btn{text-align:center;text-decoration:none;justify-content:center}
+.claim-box{margin-top:26px;background:var(--paper);border:3px solid var(--ink);
+  box-shadow:var(--shadow-sm);padding:22px 18px 26px;scroll-margin-top:96px}
+.claim-steps{margin:0 0 20px 20px;display:grid;gap:7px;color:var(--muted);font-size:15px;line-height:1.6}
+.claim-grid{display:grid;gap:14px;margin-bottom:14px}
+.claim-box label{display:grid;gap:6px;font:700 12px "IBM Plex Mono",monospace;
+  text-transform:uppercase;letter-spacing:.03em}
+.claim-box input,.claim-box select{background:var(--panel);border:2.5px solid var(--ink);
+  color:var(--text);font:500 14.5px Archivo,system-ui,sans-serif;padding:11px 13px;width:100%;
+  text-transform:none;letter-spacing:0}
+.claim-box input:focus,.claim-box select:focus{outline:0;box-shadow:5px 5px 0 var(--accent)}
+.pay-instructions{border:2.5px dashed var(--ink);background:var(--accent-soft);
+  padding:13px 15px;font-size:14.5px;line-height:1.65;margin-bottom:14px;overflow-wrap:anywhere}
+.fine-note{color:var(--faint);font-size:13px;margin-top:12px;line-height:1.6}
+.claim-status-form{margin-top:26px;border-top:2.5px dashed var(--ink);padding-top:20px}
+.claim-status-form h3{font-size:16px;font-weight:900;text-transform:uppercase;margin-bottom:14px}
+.license-key-out{font:700 16px "IBM Plex Mono",monospace;background:var(--panel);
+  border:2.5px solid var(--ok);padding:10px 13px;display:inline-block;margin-top:8px;overflow-wrap:anywhere}
+.admin-claim{border:2.5px solid var(--ink);background:var(--panel);padding:15px 17px;margin-top:14px}
+.admin-claim p{font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+@media(min-width:720px){
+  .pricing-grid{grid-template-columns:repeat(3,1fr)}
+  .claim-grid{grid-template-columns:1fr 1fr}
+  .client-cta{grid-template-columns:1.5fr 1fr;align-items:center;padding:28px}
+  .client-cta-btns{flex-direction:column;align-items:stretch}
+  .client-cta-btns .cta-btn{text-align:center;justify-content:center}
+  .price-cta-btns{flex-direction:column;align-items:stretch}
+}
+@media(max-width:480px){
+  .pro-actions .btn-ghost,.pro-actions .import-label{flex:1;justify-content:center;text-align:center}
+  .license-input-row input{min-width:0}
+}
+
 /* ---------- Reduced motion + Animations toggle ----------
    animation:none (never near-zero durations, which make loops spin wildly).
    The in-app toggle defaults On, so calm motion still shows for people whose

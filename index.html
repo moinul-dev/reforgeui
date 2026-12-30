@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reforge Anything — Craft any website, app or game — your own version.</title>
-<meta name="description" content="Reforge Anything: Craft any website, app or game — your own version. Start from a website URL, a screenshot or a plain idea. Study it, approve the blueprint, then build your own clean, editable version. Free, no sign-up, unlimited generations.">
+<meta name="description" content="Reforge Anything: Craft any website, app or game — your own version. Start from a website URL, a screenshot or a plain idea. Study it, approve the blueprint, then build your own clean, editable version. Free, no sign-up, unlimited generations. Optional Pro adds multi-page builds, ZIP download, deep refine and GitHub publish.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://reforgeui.moinulstudio.xyz/">
 <meta property="og:type" content="website">
@@ -41,7 +41,10 @@
       "operatingSystem": "Any (web browser)",
       "isAccessibleForFree": true,
       "image": "https://reforgeui.moinulstudio.xyz/og-image",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      "offers": [
+        { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD" },
+        { "@type": "Offer", "name": "Pro (30 days)", "price": "19", "priceCurrency": "USD" }
+      ]
     },
     {
       "@type": "FAQPage",
@@ -73,6 +76,11 @@
         },
         {
           "@type": "Question",
+          "name": "What does Pro add, and how do I get it?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Pro is $19 or ৳999 for 30 days and adds multi-page project generation, multi-file ZIP download, a two-pass deep refine, project export, and GitHub publish with your own token. Pay by Binance USDT, Payoneer, or bKash/Nagad/Rocket/Upay, submit the claim form with your transaction ID, and payment is checked manually — usually within 24 hours. Your license key then appears in the claim-status check on this page and is emailed to you. The free studio stays unlimited with no sign-up, with or without Pro." }
+        },
+        {
+          "@type": "Question",
           "name": "Who is it for?",
           "acceptedAnswer": { "@type": "Answer", "text": "Freelancers who need a fast starting point for a client demo, learners who want to see how a real layout is structured in clean code, and anyone with an app or game idea who wants a working first version in minutes." }
         }
@@ -98,10 +106,11 @@
   <nav class="topnav" aria-label="Page">
     <a href="#studio">Studio</a>
     <a href="#how">How it works</a>
+    <a href="#pricing">Pricing</a>
     <a href="#faq">FAQ</a>
   </nav>
   <div class="top-controls">
-    <span class="trial-tag"><span class="tag-dot" aria-hidden="true"></span>Free · Unlimited generations</span>
+    <span class="trial-tag"><span class="tag-dot" aria-hidden="true"></span>Free unlimited · Pro $19</span>
     <button type="button" class="ctl-btn anim-toggle" id="animToggle" aria-pressed="true" title="Turn page animations on or off">Animations <span id="animState">On</span></button>
     <button type="button" class="ctl-btn theme-toggle" id="themeToggle" aria-label="Switch colour theme" title="Light / dark">◐ <span id="themeState">Dark</span></button>
   </div>
@@ -244,6 +253,17 @@
       <button type="button" class="btn-forge btn-forge-inline" id="buildBtn"><span id="buildLabel">Approve &amp; Build</span><span class="btn-arrow" aria-hidden="true">→</span></button>
       <button type="button" class="btn-ghost" id="restudyBtn">Study something else</button>
     </div>
+    <div class="pro-strip">
+      <span class="stamp stamp-small stamp-pro">Pro</span>
+      <label class="pro-strip-label" for="pageCount">Multi-page project</label>
+      <select id="pageCount" class="pro-select" aria-label="Number of pages">
+        <option value="3">3 pages</option>
+        <option value="4" selected>4 pages</option>
+        <option value="5">5 pages</option>
+      </select>
+      <button type="button" class="btn-ghost btn-small" id="multipageBtn">Build multi-page (Pro)</button>
+      <span class="field-note pro-strip-note">Shared design, linked pages (index, about, pricing…). Needs a Pro license key — <a href="#pricing">get Pro</a>.</span>
+    </div>
   </section>
 
   <!-- ================= Workspace ================= -->
@@ -303,6 +323,7 @@
         <div class="refine-row">
           <button type="button" class="btn-ghost btn-refine" id="matchBtn">Match closer</button>
           <button type="button" class="btn-ghost btn-refine" id="beautifyBtn">Make it prettier</button>
+          <button type="button" class="btn-ghost btn-refine btn-pro" id="deepRefineBtn">Deep refine · 2 passes (Pro)</button>
         </div>
         <label class="sr-only" for="refineInput">Custom refine instruction</label>
         <div class="refine-custom">
@@ -327,6 +348,58 @@
         </span>
       </div>
       <pre class="code-view"><code id="codeView"></code></pre>
+    </div>
+    <div class="pro-panel" id="proPanel" aria-labelledby="proHeading">
+      <div class="panel-head">
+        <span class="stamp stamp-small stamp-pro">Pro</span>
+        <span class="panel-head-note" id="proHeading">Take this build further</span>
+      </div>
+      <div class="license-row">
+        <label class="field-label" for="licenseKey">Pro license key</label>
+        <div class="license-input-row">
+          <input id="licenseKey" type="text" placeholder="RA-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn-ghost btn-small" id="licenseCheckBtn">Verify</button>
+        </div>
+        <p class="field-note" id="licenseStatus" role="status" aria-live="polite">No key yet? <a href="#pricing">Pro is $19 / ৳999 for 30 days</a> — the free studio above stays unlimited either way. Your key is kept only in this browser.</p>
+      </div>
+      <div class="pro-actions">
+        <button type="button" class="btn-ghost" id="zipBtn">Download multi-file ZIP (Pro)</button>
+        <button type="button" class="btn-ghost" id="exportBtn">Export project file (Pro)</button>
+        <label class="btn-ghost import-label" for="importFile">Import project file (free)</label>
+        <input type="file" id="importFile" accept="application/json,.json" class="sr-only">
+      </div>
+      <p class="field-note">ZIP gives you separate <code>index.html</code> + <code>style.css</code> + <code>app.js</code> (plus every page, for multi-page builds). Export saves the whole project as one file you can re-import here later — importing is free for everyone.</p>
+      <div class="pages-box" id="pagesBox" hidden>
+        <h3>Your multi-page project</h3>
+        <div class="pages-list" id="pagesList"></div>
+        <p class="field-note">Preview each page above, then take the whole project with the ZIP button or publish it to GitHub below.</p>
+      </div>
+      <details class="github-box">
+        <summary>Publish to GitHub (Pro) — with your own token</summary>
+        <div class="github-body">
+          <p class="github-warning"><strong>Read this first:</strong> your GitHub token is used <strong>only in this browser tab</strong> (sessionStorage) to talk directly to GitHub. It is never sent to our server and never stored by us. Use a <strong>fine-grained token</strong> limited to repository creation/contents if you can, and revoke it afterwards if you like. Publishing creates a <strong>public</strong> repository in your account with these files.</p>
+          <label class="field-label" for="ghToken">GitHub token (this tab only)</label>
+          <input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_… or ghp_…">
+          <label class="field-label" for="ghRepo">New repository name</label>
+          <input id="ghRepo" type="text" autocomplete="off" spellcheck="false" placeholder="my-reforged-site">
+          <div class="pro-actions">
+            <button type="button" class="btn-forge btn-forge-small" id="ghPublishBtn"><span id="ghPublishLabel">Create repo &amp; publish</span></button>
+            <button type="button" class="btn-ghost btn-small" id="ghForgetBtn">Forget token</button>
+          </div>
+          <p class="field-note" id="ghStatus" role="status" aria-live="polite"></p>
+        </div>
+      </details>
+    </div>
+
+    <div class="client-cta" aria-labelledby="clientCtaHeading">
+      <div>
+        <h3 id="clientCtaHeading">Want this built properly for your business?</h3>
+        <p>A forged first version is a great start. For a real business site — your content, your domain, launched and looked after — Moinul Studio builds it done-for-you: <strong>$39</strong> link-in-bio · <strong>$79</strong> landing page / portfolio (you buy the domain, connection + SSL included) · <strong>$149+</strong> custom project.</p>
+      </div>
+      <div class="client-cta-btns">
+        <a class="cta-btn cta-btn-wa" href="https://moinulstudio.xyz" data-wa-text="Hi%20Moinul%2C%20I%20tried%20Reforge%20Anything%20and%20I%27d%20like%20a%20website%20built%20properly%20for%20my%20business." target="_blank" rel="noopener">WhatsApp Moinul</a>
+        <a class="cta-btn cta-btn-mail" href="mailto:hello@moinulstudio.xyz?subject=Website%20for%20my%20business%20%E2%80%94%20Reforge%20Anything&body=Hi%20Moinul%2C%0A%0AI%20tried%20Reforge%20Anything%20and%20I%27d%20like%20this%20built%20properly%20for%20my%20business.%0A%0AMy%20business%3A%20%0AWhat%20I%20need%3A%20%0A%0AThanks!">Email hello@moinulstudio.xyz</a>
+      </div>
     </div>
   </section>
 
@@ -361,6 +434,103 @@
     </div>
   </section>
 
+
+  <!-- ================= Pricing ================= -->
+  <section class="pricing" id="pricing">
+    <p class="section-eyebrow">Pricing</p>
+    <h2>Free forever. Pro when you want more.</h2>
+    <p class="pricing-lede">The studio is free with unlimited generations and no sign-up — that does not change. Pro adds the project-level tools. Or skip the forge and have it built for you.</p>
+    <div class="pricing-grid">
+      <article class="price-card">
+        <span class="price-name">Free</span>
+        <p class="price-amount">$0 <small>forever</small></p>
+        <ul class="price-list">
+          <li>Unlimited study · build · refine</li>
+          <li>Website, web app or browser game</li>
+          <li>URL, screenshot or idea input</li>
+          <li>Quality check + live preview</li>
+          <li>Single-file <code>index.html</code> download</li>
+          <li>Import a project file</li>
+          <li>No sign-up, no card</li>
+        </ul>
+        <a class="btn-ghost price-btn" href="#studio">Open the studio</a>
+      </article>
+      <article class="price-card price-card-pro">
+        <span class="price-name">Pro <span class="stamp stamp-small stamp-pro">30 days</span></span>
+        <p class="price-amount">$19 <small>or ৳999 / 30 days</small></p>
+        <ul class="price-list">
+          <li>Everything in Free, still unlimited</li>
+          <li><strong>Multi-page project</strong> generation (3–5 linked pages)</li>
+          <li><strong>Multi-file ZIP</strong> download (HTML + CSS + JS + pages)</li>
+          <li><strong>Deep refine</strong> — a second audit-and-fix pass</li>
+          <li><strong>Project export</strong> file (re-import free, anytime)</li>
+          <li><strong>GitHub publish</strong> with your own token, in your browser only</li>
+          <li>No auto-renewal — renew only if it earned it</li>
+        </ul>
+        <a class="btn-forge btn-forge-small price-btn" href="#claim">Get Pro — $19 / ৳999</a>
+      </article>
+      <article class="price-card">
+        <span class="price-name">Done-for-you</span>
+        <p class="price-amount">$39–$149+ <small>one-time</small></p>
+        <ul class="price-list">
+          <li><strong>$39</strong> — link-in-bio page, fast</li>
+          <li><strong>$79</strong> — landing page / portfolio (you buy the domain; connection + SSL included)</li>
+          <li><strong>$149+</strong> — custom site, tool or multi-page project</li>
+          <li>Your real content, launched for your business</li>
+          <li>Built by Moinul Studio, not just generated</li>
+        </ul>
+        <div class="client-cta-btns price-cta-btns">
+          <a class="cta-btn cta-btn-wa" href="https://moinulstudio.xyz" data-wa-text="Hi%20Moinul%2C%20I%27d%20like%20a%20website%20built%20for%20my%20business%20(done-for-you)." target="_blank" rel="noopener">WhatsApp Moinul</a>
+          <a class="cta-btn cta-btn-mail" href="mailto:hello@moinulstudio.xyz?subject=Website%20for%20my%20business%20%E2%80%94%20Reforge%20Anything&body=Hi%20Moinul%2C%0A%0AI%20tried%20Reforge%20Anything%20and%20I%27d%20like%20this%20built%20properly%20for%20my%20business.%0A%0AMy%20business%3A%20%0AWhat%20I%20need%3A%20%0A%0AThanks!">Email hello@moinulstudio.xyz</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="claim-box" id="claim">
+      <div class="panel-head">
+        <span class="stamp stamp-small stamp-pro">Get Pro</span>
+        <span class="panel-head-note">Pay, claim, get your license key — checked by a human</span>
+      </div>
+      <ol class="claim-steps">
+        <li><strong>Pay</strong> $19 (Binance USDT / Payoneer) or ৳999 (bKash / Nagad / Rocket / Upay) using the details for your chosen method below.</li>
+        <li><strong>Claim</strong> with the same email + transaction ID (TrxID). Save the Claim ID you get back.</li>
+        <li><strong>Unlock</strong> — payment is checked manually, usually within 24 hours. Your license key then appears in “Check claim status” below and is emailed to you. Paste it into the Pro box after building.</li>
+      </ol>
+      <form id="claimForm" novalidate>
+        <div class="claim-grid">
+          <label>Your name <input name="name" type="text" autocomplete="name" required></label>
+          <label>Email (license key goes here) <input name="email" type="email" autocomplete="email" required></label>
+          <label>Payment method
+            <select name="method" id="payMethod">
+              <option value="binance-usdt">Binance USDT — BNB Smart Chain (BEP20)</option>
+              <option value="payoneer">Payoneer USD (international) — contact first</option>
+              <option value="bkash">bKash Personal (Bangladesh)</option>
+              <option value="nagad">Nagad Personal (Bangladesh)</option>
+              <option value="rocket">Rocket Personal (Bangladesh)</option>
+              <option value="upay">Upay Personal (Bangladesh)</option>
+            </select>
+          </label>
+          <label>Transaction ID / payment reference <input name="reference" type="text" autocomplete="off" required></label>
+        </div>
+        <p class="pay-instructions" id="payInstructions" role="status">Loading payment details…</p>
+        <label>Note (optional) <input name="note" type="text" autocomplete="off" placeholder="Anything we should know?"></label>
+        <input name="website" type="text" class="sr-only" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button type="submit" class="btn-forge btn-forge-inline" id="claimBtn"><span id="claimLabel">Submit claim — Pro $19 / ৳999</span></button>
+        <p class="field-note" id="claimStatus" role="status" aria-live="polite"></p>
+        <p class="fine-note">Submitting sends your claim for manual checking — this form itself charges nothing, and there is no auto-renewal. Questions before paying? Email <a href="mailto:hello@moinulstudio.xyz">hello@moinulstudio.xyz</a>.</p>
+      </form>
+      <form id="claimStatusForm" class="claim-status-form" novalidate>
+        <h3>Check claim status / get your license key</h3>
+        <div class="claim-grid">
+          <label>Claim ID <input name="id" type="text" autocomplete="off" required></label>
+          <label>Email you claimed with <input name="email" type="email" autocomplete="email" required></label>
+        </div>
+        <button type="submit" class="btn-ghost" id="claimStatusBtn">Check status</button>
+        <p class="field-note" id="claimStatusResult" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
   <!-- ================= FAQ ================= -->
   <section class="faq" id="faq">
     <p class="section-eyebrow">FAQ</p>
@@ -375,6 +545,12 @@
       <p>Your screenshot is sent only so the AI can study it and generate your blueprint and code. It is not stored on the server, not added to any gallery, and not used for anything else. If you would rather not upload an image, use the URL or Idea tab instead.</p></details>
     <details><summary>Why is the original preview sometimes blank?</summary>
       <p>Many sites send headers that block being embedded in an iframe. The study still reads the page server-side, so your blueprint and build work even when the original preview pane stays blank.</p></details>
+    <details><summary>What does Pro add? Is free really staying unlimited?</summary>
+      <p>Yes — free study, build and refine stay unlimited with no sign-up, with or without Pro. Pro ($19 or ৳999 for 30 days) adds project-level tools: multi-page project generation (3–5 linked pages sharing one design), multi-file ZIP download, a two-pass deep refine, project export, and publishing to GitHub with your own token. Importing an exported project file is free for everyone.</p></details>
+    <details><summary>How does Pro activation work?</summary>
+      <p>Pay by Binance USDT (BEP20 only), Payoneer (email us first), or bKash/Nagad/Rocket/Upay in Bangladesh, then submit the claim form with your transaction ID. A human checks the payment — usually within 24 hours — and your license key appears in the “Check claim status” box on this page (Claim ID + your email) and is emailed to you. There is no card on file and no auto-renewal; when 30 days end, claim again only if Pro earned its keep.</p></details>
+    <details><summary>Is my GitHub token safe when publishing?</summary>
+      <p>Your token never reaches our server. It is kept only in your browser tab's sessionStorage and sent directly from your browser to GitHub's API to create the repository and upload the files. We recommend a fine-grained token, and you can revoke it in GitHub settings at any time — publishing keeps working only while you choose to keep the token.</p></details>
     <details><summary>Who is it for?</summary>
       <p>Freelancers who need a fast starting point for a client demo, learners who want to see how a real layout is structured in clean code, and anyone with an app or game idea who wants a working first version in minutes.</p></details>
   </section>
@@ -395,12 +571,14 @@
     <a href="#studio">Studio</a>
     <a href="#how">How it works</a>
     <a href="#history">Recent builds</a>
+    <a href="#pricing">Pricing</a>
     <a href="#faq">FAQ</a>
   </nav>
   <span>Craft any website, app or game — your own version.</span>
-  <span>Free — no sign-up, no card, unlimited generations. URLs and screenshots you provide are used only to generate your blueprint and code; screenshots are not stored. We run no ads or trackers (Google Fonts loads from Google). Only reforge things you have the right to reuse. Questions: <a href="https://moinulstudio.xyz" target="_blank" rel="noopener">Moinul Studio</a>.</span>
+  <span>Free — no sign-up, no card, unlimited generations. URLs and screenshots you provide are used only to generate your blueprint and code; screenshots are not stored. We run no ads or trackers (Google Fonts loads from Google). Only reforge things you have the right to reuse. Questions: <a href="mailto:hello@moinulstudio.xyz">hello@moinulstudio.xyz</a> · <a href="https://moinulstudio.xyz" target="_blank" rel="noopener">Moinul Studio</a>.</span>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="github-publish.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ const MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-flash-l
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, X-Admin-Key",
 };
 
 export const LIMITS = {
@@ -844,6 +844,14 @@ async function geminiJson(env, prompt, { image = null, accept, quality = () => 1
     if (!parsed) { lastErr = `${model}: invalid JSON`; continue; }
     const accepted = accept(parsed);
     if (!accepted) { lastErr = `${model}: incomplete output`; continue; }
+    // Token usage (counts only) so cost per generation is measurable.
+    const um = data?.usageMetadata || {};
+    accepted.usage = {
+      model,
+      promptTokens: um.promptTokenCount ?? null,
+      outputTokens: um.candidatesTokenCount ?? null,
+      totalTokens: um.totalTokenCount ?? null,
+    };
     const q = quality(accepted);
     if (q >= minQuality) return accepted;
     if (q > bestQuality) { best = accepted; bestQuality = q; }
@@ -882,7 +890,7 @@ const buildQuality = (out) => out.html.length + out.css.length + out.js.length;
 function makeBuildResponse(out, blueprint, outputType) {
   const combined_html = buildCombinedHtml(out);
   const check = computeCheck({ ...out, blueprint, outputType, combined_html });
-  return { title: out.title, summary: out.summary, html: out.html, css: out.css, js: out.js, combined_html, check };
+  return { title: out.title, summary: out.summary, html: out.html, css: out.css, js: out.js, combined_html, check, usage: out.usage || null };
 }
 
 function blueprintFromSummary(summary, outputType) {
@@ -1073,8 +1081,621 @@ export async function handleRecode(request, env) {
   }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Pro plan — manual payment, claim, license, gated features           */
+/*                                                                     */
+/* Free stays free: unlimited study/build/refine, no sign-up, no       */
+/* generation limit. Pro ($19 / ৳999 per 30 days) adds multi-page      */
+/* generation, multi-file ZIP, deep refine (second pass), project      */
+/* export, and GitHub publish (client-side, user's own token).         */
+/*                                                                     */
+/* Payment details are NEVER in this repo. They live in Cloudflare     */
+/* environment variables (PAY_*), set in the dashboard/API, and are    */
+/* served by the "config" action below — the same details AgencyForge/ */
+/* TrioForge show, without putting payment numbers in public Git.      */
+/* Claims + licenses live in KV binding RA_KV. License keys are stored */
+/* only as SHA-256 hashes. Admin needs env.ADMIN_KEY (fail closed).    */
+/* ------------------------------------------------------------------ */
+
+export const PRO_PLAN = {
+  id: "pro-30d",
+  name: "Reforge Anything Pro",
+  priceUsd: 19,
+  priceBdt: 999,
+  days: 30,
+};
+
+const PAY_METHODS = ["binance-usdt", "payoneer", "bkash", "nagad", "rocket", "upay"];
+const SUPPORT_EMAIL_DEFAULT = "hello@moinulstudio.xyz";
+
+const cleanStr = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
+const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+function timingSafeEqual(a, b) {
+  const x = String(a || ""), y = String(b || "");
+  if (!x || !y || x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomHex(bytes) {
+  return [...crypto.getRandomValues(new Uint8Array(bytes))]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** License key like RA-XXXX-XXXX-XXXX-XXXX (unambiguous alphabet). */
+export function generateLicenseKey() {
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const chars = [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
+  return "RA-" + chars.replace(/(.{4})(?=.)/g, "$1-");
+}
+
+export const normalizeLicenseKey = (v) => cleanStr(v, 64).toUpperCase().replace(/\s+/g, "");
+
+function requireKv(env) {
+  if (!env || !env.RA_KV) {
+    throw new HttpError(503,
+      "Pro claim storage is not ready yet. Please email hello@moinulstudio.xyz with your payment details instead — nothing was charged by this form.");
+  }
+  return env.RA_KV;
+}
+
+async function kvRateLimit(kv, bucket, identity, maxPerDay) {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `rl:${bucket}:${day}:${await sha256Hex(identity)}`;
+  const count = parseInt((await kv.get(key)) || "0", 10);
+  if (count >= maxPerDay) return true;
+  await kv.put(key, String(count + 1), { expirationTtl: 90000 });
+  return false;
+}
+
+const clientIp = (request) => request.headers.get("cf-connecting-ip") || "unknown";
+
+/**
+ * Payment methods for the claim form. Detail strings are built from
+ * env vars so no payment number/address exists in the public repo.
+ * A method whose env var is unset honestly says "email us first".
+ */
+export function paymentConfig(env) {
+  const e = env || {};
+  const support = cleanStr(e.SUPPORT_EMAIL, 120) || SUPPORT_EMAIL_DEFAULT;
+  const mfs = (name, num) => cleanStr(num, 40)
+    ? `${name} Personal (Bangladesh) — Send Money ৳${PRO_PLAN.priceBdt} (Pro, ${PRO_PLAN.days} days) to ${cleanStr(num, 40)}, then paste the transaction ID (TrxID) below.`
+    : `${name} details are shared by email — write to ${support} first and we will send them, then paste your TrxID below after paying.`;
+  const binance = cleanStr(e.PAY_BINANCE_USDT_ADDRESS, 120);
+  const whatsappNumber = cleanStr(e.WHATSAPP_NUMBER, 20).replace(/[^0-9]/g, "");
+  return {
+    plan: PRO_PLAN,
+    supportEmail: support,
+    claimReady: Boolean(e.RA_KV),
+    // WhatsApp number lives in env too: it is also the MFS payment
+    // number, so it must not sit in the public repo.
+    whatsappUrl: whatsappNumber ? `https://wa.me/${whatsappNumber}` : null,
+    methods: [
+      {
+        id: "binance-usdt",
+        label: "Binance USDT — BNB Smart Chain (BEP20)",
+        detail: binance
+          ? `Send ${PRO_PLAN.priceUsd} USDT to this Binance address — network BNB Smart Chain (BEP20) only: ${binance} — wrong network (TRC20/ERC20/etc.) means funds are lost forever. Double-check before sending, then paste the transaction ID (TxID) below.`
+          : `Binance USDT details are shared by email — write to ${support} first, then paste your TxID below after paying.`,
+      },
+      {
+        id: "payoneer",
+        label: "Payoneer USD (international) — contact first",
+        detail: `Payoneer payment details are shared privately, not published here. Email ${support} first and we will send the Payoneer USD details for the $${PRO_PLAN.priceUsd} Pro plan. After paying, come back and paste the payment reference below.`,
+      },
+      { id: "bkash", label: "bKash Personal (Bangladesh)", detail: mfs("bKash", e.PAY_BKASH_NUMBER) },
+      { id: "nagad", label: "Nagad Personal (Bangladesh)", detail: mfs("Nagad", e.PAY_NAGAD_NUMBER) },
+      { id: "rocket", label: "Rocket Personal (Bangladesh)", detail: mfs("Rocket", e.PAY_ROCKET_NUMBER) },
+      { id: "upay", label: "Upay Personal (Bangladesh)", detail: mfs("Upay", e.PAY_UPAY_NUMBER) },
+    ],
+  };
+}
+
+/** Validate a claim submission. Returns { claim } or { error }. */
+export function validateClaim(body) {
+  const name = cleanStr(body.name, 80);
+  const email = cleanStr(body.email, 120).toLowerCase();
+  const method = cleanStr(body.method, 30);
+  const reference = cleanStr(body.reference, 160);
+  const note = cleanStr(body.note, 500);
+  const plan = cleanStr(body.plan, 30) || PRO_PLAN.id;
+  if (!name || !isEmail(email) || !reference || !PAY_METHODS.includes(method)) {
+    return { error: "Please fill in your name, a valid email, payment method and transaction ID." };
+  }
+  if (plan !== PRO_PLAN.id) return { error: "Unknown plan." };
+  return { claim: { name, email, method, reference, note, plan } };
+}
+
+async function handleClaim(body, env, request) {
+  if (cleanStr(body.website, 50)) return json({ message: "Claim received." }); // honeypot
+  const { claim, error } = validateClaim(body);
+  if (error) throw new HttpError(400, error);
+  const kv = requireKv(env);
+  if (await kvRateLimit(kv, "claim-ip", clientIp(request), 10)
+    || await kvRateLimit(kv, "claim-email", claim.email, 5)) {
+    throw new HttpError(429, "Too many claims from this connection/email today. Please email hello@moinulstudio.xyz instead.");
+  }
+  const id = randomHex(16);
+  const record = { id, ...claim, status: "pending", createdAt: new Date().toISOString() };
+  await kv.put(`claim:${id}`, JSON.stringify(record));
+  return json({
+    id,
+    status: "pending",
+    message: "Claim received ✓ We check payment manually, usually within 24 hours. Keep your Claim ID — after approval, enter it with your email in “Check claim status” below to get your license key (we also email it).",
+  });
+}
+
+async function handleClaimStatus(body, env) {
+  const id = cleanStr(body.id, 64);
+  const email = cleanStr(body.email, 120).toLowerCase();
+  if (!id || !isEmail(email)) throw new HttpError(400, "Enter your Claim ID and the email you claimed with.");
+  const kv = requireKv(env);
+  const raw = await kv.get(`claim:${id}`);
+  const claim = raw ? JSON.parse(raw) : null;
+  if (!claim || claim.email !== email) {
+    throw new HttpError(404, "No claim found for that Claim ID + email. Check both and try again, or email hello@moinulstudio.xyz.");
+  }
+  const out = {
+    status: claim.status,
+    plan: claim.plan,
+    createdAt: claim.createdAt,
+    message: claim.status === "approved"
+      ? "Approved ✓ Your license key is below. Paste it into the Pro box on this page to unlock Pro features."
+      : claim.status === "rejected"
+        ? "This claim was not approved. If you paid, email hello@moinulstudio.xyz with your TrxID and we will re-check."
+        : claim.status === "revoked"
+          ? "This license was revoked. Email hello@moinulstudio.xyz if you believe this is a mistake."
+          : "Pending — payment is checked manually, usually within 24 hours. Check back here with your Claim ID + email.",
+  };
+  if (claim.status === "approved" && claim.licenseKey) {
+    out.licenseKey = claim.licenseKey;
+    out.expiresAt = claim.licenseExpiresAt;
+  }
+  return json(out);
+}
+
+/**
+ * Verify a license key server-side. Throws HttpError with an honest,
+ * specific message. Returns the license record when valid.
+ */
+export async function verifyLicense(env, rawKey) {
+  const key = normalizeLicenseKey(rawKey);
+  if (!key) throw new HttpError(401, "Pro feature — paste your license key in the Pro box first. No key yet? See Pricing below.");
+  const kv = requireKv(env);
+  const raw = await kv.get(`license:${await sha256Hex(key)}`);
+  if (!raw) throw new HttpError(401, "That license key was not recognised. Check for typos, or email hello@moinulstudio.xyz.");
+  const license = JSON.parse(raw);
+  if (license.revoked) throw new HttpError(403, "This license key was revoked. Email hello@moinulstudio.xyz if you believe this is a mistake.");
+  if (Date.parse(license.expiresAt) <= Date.now()) {
+    throw new HttpError(403, `This Pro license expired on ${license.expiresAt.slice(0, 10)}. Claim again to renew for another ${PRO_PLAN.days} days — the free studio stays unlimited either way.`);
+  }
+  return license;
+}
+
+async function handleLicenseCheck(body, env, request) {
+  const kv = env && env.RA_KV;
+  if (kv && await kvRateLimit(kv, "license-ip", clientIp(request), 120)) {
+    throw new HttpError(429, "Too many license checks from this connection today.");
+  }
+  const license = await verifyLicense(env, body.licenseKey);
+  return json({ valid: true, plan: license.plan, expiresAt: license.expiresAt });
+}
+
+/* ---------------- owner admin (fail closed) ---------------- */
+
+function requireAdmin(request, env) {
+  if (!env || !env.ADMIN_KEY) {
+    throw new HttpError(503, "Owner admin is not configured yet (ADMIN_KEY secret missing).");
+  }
+  if (!timingSafeEqual(request.headers.get("x-admin-key") || "", env.ADMIN_KEY)) {
+    throw new HttpError(401, "Wrong admin key.");
+  }
+}
+
+async function handleAdminList(env) {
+  const kv = requireKv(env);
+  const listed = await kv.list({ prefix: "claim:", limit: 200 });
+  const claims = [];
+  for (const k of listed.keys) {
+    const raw = await kv.get(k.name);
+    if (raw) { try { claims.push(JSON.parse(raw)); } catch { /* skip */ } }
+  }
+  claims.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return json({ claims });
+}
+
+async function handleAdminDecide(body, env) {
+  const id = cleanStr(body.id, 64);
+  const decision = cleanStr(body.decision, 20);
+  if (!id || !["approve", "reject"].includes(decision)) throw new HttpError(400, "Bad request.");
+  const kv = requireKv(env);
+  const raw = await kv.get(`claim:${id}`);
+  if (!raw) throw new HttpError(404, "Claim not found.");
+  const claim = JSON.parse(raw);
+
+  if (decision === "reject") {
+    if (claim.licenseKey) { // approving then rejecting revokes the key
+      const hash = await sha256Hex(normalizeLicenseKey(claim.licenseKey));
+      const licRaw = await kv.get(`license:${hash}`);
+      if (licRaw) {
+        const license = JSON.parse(licRaw);
+        license.revoked = true;
+        await kv.put(`license:${hash}`, JSON.stringify(license));
+      }
+    }
+    claim.status = "rejected";
+    claim.updatedAt = new Date().toISOString();
+    await kv.put(`claim:${id}`, JSON.stringify(claim));
+    return json({ ok: true, claim });
+  }
+
+  // approve — idempotent: an already-approved claim keeps its key/expiry
+  if (claim.status === "approved" && claim.licenseKey) return json({ ok: true, claim });
+  const licenseKey = generateLicenseKey();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + PRO_PLAN.days * 24 * 60 * 60 * 1000).toISOString();
+  const license = {
+    email: claim.email, plan: claim.plan, claimId: id,
+    createdAt: now.toISOString(), expiresAt, revoked: false,
+  };
+  await kv.put(`license:${await sha256Hex(licenseKey)}`, JSON.stringify(license));
+  claim.status = "approved";
+  claim.licenseKey = licenseKey; // plain key lives only in the private claim record,
+  claim.licenseExpiresAt = expiresAt; // so the buyer can retrieve it via Claim ID + email
+  claim.updatedAt = now.toISOString();
+  await kv.put(`claim:${id}`, JSON.stringify(claim));
+  return json({ ok: true, claim });
+}
+
+async function handleAdminRevoke(body, env) {
+  const id = cleanStr(body.id, 64);
+  if (!id) throw new HttpError(400, "Bad request.");
+  const kv = requireKv(env);
+  const raw = await kv.get(`claim:${id}`);
+  if (!raw) throw new HttpError(404, "Claim not found.");
+  const claim = JSON.parse(raw);
+  if (claim.licenseKey) {
+    const hash = await sha256Hex(normalizeLicenseKey(claim.licenseKey));
+    const licRaw = await kv.get(`license:${hash}`);
+    if (licRaw) {
+      const license = JSON.parse(licRaw);
+      license.revoked = true;
+      await kv.put(`license:${hash}`, JSON.stringify(license));
+    }
+  }
+  claim.status = "revoked";
+  claim.updatedAt = new Date().toISOString();
+  await kv.put(`claim:${id}`, JSON.stringify(claim));
+  return json({ ok: true, claim });
+}
+
+/* ---------------- Pro: multi-page generation ---------------- */
+
+function multiPagePrompt({ outputType, blueprint, pageCount }) {
+  return `You are a senior front-end developer building an original multi-page ${outputType} from a blueprint.
+
+${UNTRUSTED_RULES}
+${CLEAN_ROOM_RULES}
+${NO_EXTERNAL_RULES}
+${OUTPUT_GUIDANCE[outputType]}
+
+Multi-page rules:
+- Build exactly ${pageCount} pages that belong together: the first page path is "index.html", the others are short lowercase slugs like "about.html", "pricing.html", "contact.html".
+- Every page shares ONE stylesheet ("css") and ONE script ("js"). Page "html" is BODY CONTENT ONLY: no <html>, <head>, <style>, <script>, or <link> tags inside it.
+- Every page has the same header/nav linking to ALL pages with relative links (href="about.html" etc.), marking the current page, plus a shared footer.
+- Each page is complete and substantial on its own — real content sections, working interactions from the shared js. No placeholder lorem ipsum.
+- Follow the blueprint: sections/features spread sensibly across pages, same palette and typography mood.
+
+Return ONLY valid JSON, no markdown fences:
+{"title":"<original name>","summary":"<2-3 sentences>","pages":[{"path":"index.html","title":"<page title>","html":"<body content only>"}],"css":"<full shared CSS>","js":"<full shared JavaScript>"}
+
+BLUEPRINT (user-editable design brief):
+${JSON.stringify(blueprint, null, 1)}`;
+}
+
+const PAGE_PATH_RE = /^[a-z0-9][a-z0-9-]*\.html$/;
+
+export function normalizePages(rawPages, { title, summary, css, js }) {
+  const seen = new Set();
+  const pages = [];
+  for (const p of Array.isArray(rawPages) ? rawPages : []) {
+    if (!isPlainObject(p) || typeof p.html !== "string") continue;
+    let path = cleanStr(p.path, 60).toLowerCase().replace(/^\.?\//, "");
+    if (!PAGE_PATH_RE.test(path) || seen.has(path)) continue;
+    seen.add(path);
+    const bodyHtml = sanitizeHtml(extractBodyContent(p.html));
+    if (bodyHtml.length < 50) continue;
+    const pageTitle = asString(p.title, 120) || title;
+    pages.push({
+      path,
+      title: pageTitle,
+      html: bodyHtml,
+      document_html: `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n`
+        + `<meta name="viewport" content="width=device-width, initial-scale=1">\n`
+        + `<meta name="description" content="${escHtml(asString(summary, 300))}">\n`
+        + `<title>${escHtml(pageTitle)}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n<body>\n`
+        + `${bodyHtml}\n<script src="app.js"></script>\n</body>\n</html>`,
+      preview_html: buildCombinedHtml({ title: pageTitle, summary, html: bodyHtml, css, js }),
+    });
+    if (pages.length >= 5) break;
+  }
+  // index.html first, always
+  pages.sort((a, b) => (a.path === "index.html" ? -1 : b.path === "index.html" ? 1 : 0));
+  return pages;
+}
+
+async function handleMultiPage(body, env) {
+  await verifyLicense(env, body.licenseKey);
+  const outputType = requireChoice(body.outputType, ["website", "app"], "outputType (multi-page)");
+  const blueprint = requireBlueprint(body);
+  const pageCount = Math.max(3, Math.min(5, parseInt(body.pageCount, 10) || 4));
+  requireApiKey(env);
+  const out = await geminiJson(env, multiPagePrompt({ outputType, blueprint, pageCount }), {
+    accept: (parsed) => {
+      if (typeof parsed.css !== "string" || !Array.isArray(parsed.pages)) return null;
+      const css = sanitizeCss(parsed.css);
+      const js = typeof parsed.js === "string" ? parsed.js.trim() : "";
+      const title = asString(parsed.title, 120) || blueprint.title;
+      const summary = asString(parsed.summary, 1000) || blueprint.summary;
+      const pages = normalizePages(parsed.pages, { title, summary, css, js });
+      if (pages.length < 2 || css.length < 30) return null;
+      return { title, summary, pages, css, js };
+    },
+    quality: (o) => o.pages.reduce((n, p) => n + p.html.length, 0) + o.css.length + o.js.length,
+    minQuality: 4000,
+  });
+  const first = out.pages[0];
+  const check = computeCheck({
+    html: first.html, css: out.css, js: out.js, blueprint, outputType,
+    combined_html: first.preview_html,
+  });
+  return json({
+    title: out.title, summary: out.summary, pages: out.pages,
+    css: out.css, js: out.js, check, usage: out.usage || null, pro: "multipage",
+  });
+}
+
+/* ---------------- Pro: deep refine (second pass) ---------------- */
+
+async function handleDeepRefine(body, env) {
+  await verifyLicense(env, body.licenseKey);
+  const outputType = requireChoice(body.outputType, OUTPUT_TYPES, "outputType");
+  const mode = requireChoice(body.mode, REFINE_MODES, "mode");
+  const blueprint = requireBlueprint(body);
+  const instruction = typeof body.instruction === "string" ? body.instruction.trim() : "";
+  if (instruction.length > LIMITS.instructionChars) {
+    throw new HttpError(400, `Instruction is too long (${instruction.length} characters). The limit is ${LIMITS.instructionChars} characters.`);
+  }
+  if (mode === "custom" && !instruction) {
+    throw new HttpError(400, "Custom deep refine needs an instruction describing the change.");
+  }
+  if (!isPlainObject(body.current)) {
+    throw new HttpError(400, "Current code is required: send current {html, css, js}.");
+  }
+  const current = {};
+  for (const field of ["html", "css", "js"]) {
+    const value = body.current[field] === undefined ? "" : body.current[field];
+    if (typeof value !== "string" || value.length > LIMITS.currentCodeChars) {
+      throw new HttpError(400, `current.${field} must be a string of at most ${LIMITS.currentCodeChars} characters.`);
+    }
+    current[field] = value;
+  }
+  if (!current.html.trim()) throw new HttpError(400, "Current code is empty. Build something first.");
+  requireApiKey(env);
+
+  // Pass 1: the requested refine. Pass 2: audit against the quality
+  // check + blueprint and fix what pass 1 missed. Two real model calls.
+  const pass1 = await geminiJson(env, refinePrompt({ outputType, blueprint, mode, instruction, current }), {
+    accept: acceptBuild(blueprint), quality: buildQuality, minQuality: 3000,
+  });
+  const check1 = computeCheck({ ...pass1, blueprint, outputType });
+  const failing = check1.items.filter((i) => !i.ok).map((i) => `${i.label}: ${i.detail}`).join("; ");
+  const pass2Instruction = "Deep second pass. Audit the current build and fix every weakness you find: "
+    + (failing ? `quality check failures (${failing}); ` : "")
+    + "responsive layout at 360px and desktop, accessibility labels and focus states, "
+    + "visual hierarchy/spacing polish, and any blueprint section or feature that is thin or missing. "
+    + "Keep everything that already works.";
+  const pass2 = await geminiJson(env, refinePrompt({
+    outputType, blueprint, mode: "custom", instruction: pass2Instruction,
+    current: { html: pass1.html, css: pass1.css, js: pass1.js },
+  }), { accept: acceptBuild(blueprint), quality: buildQuality, minQuality: 3000 });
+
+  const sumUsage = (a, b) => ({
+    model: (b && b.model) || (a && a.model) || null,
+    promptTokens: (a?.promptTokens || 0) + (b?.promptTokens || 0) || null,
+    outputTokens: (a?.outputTokens || 0) + (b?.outputTokens || 0) || null,
+    totalTokens: (a?.totalTokens || 0) + (b?.totalTokens || 0) || null,
+    passes: 2,
+  });
+  const result = makeBuildResponse(pass2, blueprint, outputType);
+  result.summary = `Deep refine (2 passes): ${pass2.summary}`;
+  result.usage = sumUsage(pass1.usage, pass2.usage);
+  result.pro = "deep-refine";
+  return json(result);
+}
+
+/* ---------------- Pro: multi-file ZIP (server-verified) ---------------- */
+
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+
+export function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const b of bytes) crc = CRC_TABLE[(crc ^ b) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Build a store-only (uncompressed) ZIP from [{path, content}]. */
+export function buildZip(files) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const u16 = (v) => new Uint8Array([v & 0xff, (v >>> 8) & 0xff]);
+  const u32 = (v) => new Uint8Array([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff]);
+  const push = (bytes) => { chunks.push(bytes); offset += bytes.length; };
+
+  for (const file of files) {
+    const name = encoder.encode(file.path);
+    const data = encoder.encode(file.content);
+    const crc = crc32(data);
+    const localOffset = offset;
+    // local file header
+    push(u32(0x04034b50)); push(u16(20)); push(u16(0x0800)); // version, UTF-8 flag
+    push(u16(0)); push(u16(0)); push(u16(0x21));             // store, time, date (1980-01-01)
+    push(u32(crc)); push(u32(data.length)); push(u32(data.length));
+    push(u16(name.length)); push(u16(0));
+    push(name); push(data);
+    // central directory entry (assembled after all locals)
+    const cd = [];
+    const cpush = (bytes) => cd.push(bytes);
+    cpush(u32(0x02014b50)); cpush(u16(20)); cpush(u16(20)); cpush(u16(0x0800));
+    cpush(u16(0)); cpush(u16(0)); cpush(u16(0x21));
+    cpush(u32(crc)); cpush(u32(data.length)); cpush(u32(data.length));
+    cpush(u16(name.length)); cpush(u16(0)); cpush(u16(0)); cpush(u16(0)); cpush(u16(0));
+    cpush(u32(0)); cpush(u32(localOffset));
+    cpush(name);
+    central.push(cd);
+  }
+  const centralStart = offset;
+  for (const cd of central) for (const bytes of cd) push(bytes);
+  const centralSize = offset - centralStart;
+  push(u32(0x06054b50)); push(u16(0)); push(u16(0));
+  push(u16(files.length)); push(u16(files.length));
+  push(u32(centralSize)); push(u32(centralStart)); push(u16(0));
+
+  const out = new Uint8Array(offset);
+  let pos = 0;
+  for (const chunk of chunks) { out.set(chunk, pos); pos += chunk.length; }
+  return out;
+}
+
+const ZIP_PATH_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*\.(html|css|js|json|md|txt|svg)$/;
+
+export function validateZipFiles(raw) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > 12) {
+    return { error: "Send 1–12 files to zip." };
+  }
+  const files = [];
+  const seen = new Set();
+  let total = 0;
+  for (const f of raw) {
+    if (!isPlainObject(f)) return { error: "Each file needs {path, content}." };
+    const rawPath = cleanStr(f.path, 120);
+    const path = rawPath.replace(/^\.\//, "");
+    const content = typeof f.content === "string" ? f.content : null;
+    if (rawPath.startsWith("/") || !ZIP_PATH_RE.test(path) || path.includes("..") || seen.has(path)) {
+      return { error: `Invalid or duplicate file path: ${path || "(empty)"}` };
+    }
+    if (content === null) return { error: `File ${path} has no text content.` };
+    total += content.length;
+    if (total > 2 * 1024 * 1024) return { error: "Project is too large to zip (2MB text limit)." };
+    seen.add(path);
+    files.push({ path, content });
+  }
+  return { files };
+}
+
+async function handleZip(body, env) {
+  await verifyLicense(env, body.licenseKey); // verification is server-side, always
+  const { files, error } = validateZipFiles(body.files);
+  if (error) throw new HttpError(400, error);
+  const name = cleanStr(body.name, 60).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "")
+    || "reforge-project";
+  const zip = buildZip(files);
+  return new Response(zip, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="${name}.zip"`,
+      ...CORS,
+    },
+  });
+}
+
+/* ---------------- Pro: project export (import is free) ---------------- */
+
+async function handleExport(body, env) {
+  await verifyLicense(env, body.licenseKey);
+  if (!isPlainObject(body.project)) throw new HttpError(400, "Send the project to export.");
+  const project = body.project;
+  const content = JSON.stringify({
+    format: "reforge-anything-project",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    title: asString(project.title, 120),
+    summary: asString(project.summary, 1000),
+    outputType: OUTPUT_TYPES.includes(project.outputType) ? project.outputType : "website",
+    blueprint: isPlainObject(project.blueprint) ? normalizeBlueprint(project.blueprint) : null,
+    html: typeof project.html === "string" ? project.html.slice(0, LIMITS.currentCodeChars) : "",
+    css: typeof project.css === "string" ? project.css.slice(0, LIMITS.currentCodeChars) : "",
+    js: typeof project.js === "string" ? project.js.slice(0, LIMITS.currentCodeChars) : "",
+    pages: Array.isArray(project.pages)
+      ? project.pages.slice(0, 5).filter(isPlainObject).map((p) => ({
+          path: cleanStr(p.path, 60), title: asString(p.title, 120),
+          html: typeof p.html === "string" ? p.html.slice(0, LIMITS.currentCodeChars) : "",
+        }))
+      : [],
+  }, null, 2);
+  if (content.length > 1024 * 1024) throw new HttpError(400, "Project is too large to export (1MB limit).");
+  return json({ filename: "reforge-project.json", content });
+}
+
+/* ---------------- Pro router ---------------- */
+
+export async function handlePro(request, env) {
+  if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (request.method !== "POST") return json({ error: "POST only" }, 405);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Invalid JSON body" }, 400); }
+  if (!isPlainObject(body)) return json({ error: "JSON body must be an object." }, 400);
+  try {
+    switch (body.action) {
+      case "config": return json(paymentConfig(env));
+      case "claim": return await handleClaim(body, env, request);
+      case "claim-status": return await handleClaimStatus(body, env);
+      case "license-check": return await handleLicenseCheck(body, env, request);
+      case "multipage": return await handleMultiPage(body, env);
+      case "deep-refine": return await handleDeepRefine(body, env);
+      case "zip": return await handleZip(body, env);
+      case "export": return await handleExport(body, env);
+      case "admin-list":
+        requireAdmin(request, env);
+        return await handleAdminList(env);
+      case "admin-decide":
+        requireAdmin(request, env);
+        return await handleAdminDecide(body, env);
+      case "admin-revoke":
+        requireAdmin(request, env);
+        return await handleAdminRevoke(body, env);
+      default:
+        return json({ error: "Unknown Pro action." }, 400);
+    }
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    return json({ error: e.message || "Unexpected server error." }, 500);
+  }
+}
+
 export default { fetch: (request, env) => {
   const { pathname } = new URL(request.url);
   if (pathname === "/api/recode") return handleRecode(request, env);
-  return json({ ok: true, service: "Reforge Anything Worker", endpoint: "POST /api/recode" });
+  if (pathname === "/api/pro") return handlePro(request, env);
+  return json({ ok: true, service: "Reforge Anything Worker", endpoints: ["POST /api/recode", "POST /api/pro"] });
 } };

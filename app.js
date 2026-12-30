@@ -533,6 +533,7 @@ function acceptResult(data) {
     js: data.js || "",
     combined_html: data.combined_html || "",
     check: data.check || null,
+    pages: Array.isArray(data.pages) ? data.pages : null,
   };
   renderResult();
   saveHistory();
@@ -618,6 +619,7 @@ function renderResult() {
   renderSourcePane();
   els.generatedFrame.srcdoc = r.combined_html;
   renderCheck(r.check);
+  if (typeof renderPages === "function") renderPages();
   showTab(state.activeTab);
 }
 
@@ -786,6 +788,7 @@ function restoreHistory(id) {
     html: entry.html || "", css: entry.css || "", js: entry.js || "",
     combined_html: entry.combined_html || "",
     check: entry.check || null,
+    pages: null,
   };
   showError("");
   renderResult();
@@ -806,3 +809,493 @@ els.ctaFocus.addEventListener("click", () => {
 /* ---------------- init ---------------- */
 setSteps(0, 0);
 renderHistory();
+
+/* ---------------- Pro: license, claim, gated features ----------------
+   Free stays unlimited. Pro features are verified on the server
+   (/api/pro) with a license key from a manually-checked payment claim.
+   GitHub publish is the exception by design: it runs in this browser
+   with the user's own token (sessionStorage only) after a server
+   license check — the token never reaches our server. */
+const LICENSE_KEY_STORAGE = "reforge-pro-license";
+const GH_TOKEN_STORAGE = "reforge-gh-token";
+
+async function proApi(payload, headers) {
+  let res;
+  try {
+    res = await fetch(API_BASE + "/api/pro", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(headers || {}) },
+      body: JSON.stringify(payload),
+    });
+  } catch (e) {
+    throw new Error("Could not reach the server. Check your connection and try again.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("Request failed (HTTP " + res.status + ")."));
+  return data;
+}
+
+function escHtml(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function getLicenseKey() {
+  const input = $("licenseKey");
+  const fromInput = input ? input.value.trim() : "";
+  if (fromInput) return fromInput;
+  try { return localStorage.getItem(LICENSE_KEY_STORAGE) || ""; } catch (e) { return ""; }
+}
+function setLicenseKey(key) {
+  const input = $("licenseKey");
+  if (input) input.value = key || "";
+  try {
+    if (key) localStorage.setItem(LICENSE_KEY_STORAGE, key);
+    else localStorage.removeItem(LICENSE_KEY_STORAGE);
+  } catch (e) { /* private mode */ }
+}
+function licenseStatus(msg, ok) {
+  const el = $("licenseStatus");
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = ok === true ? "var(--ok)" : ok === false ? "var(--bad)" : "";
+}
+async function requireLicense() {
+  const key = getLicenseKey();
+  if (!key) {
+    licenseStatus("Paste your Pro license key above first — or get Pro for $19 / ৳999 in Pricing below. Free building stays unlimited.", false);
+    scrollToEl($("proPanel"));
+    throw new Error("Pro license key needed.");
+  }
+  return key;
+}
+
+if ($("licenseKey")) {
+  try { $("licenseKey").value = localStorage.getItem(LICENSE_KEY_STORAGE) || ""; } catch (e) { /* ignore */ }
+  $("licenseCheckBtn").addEventListener("click", async () => {
+    const key = getLicenseKey();
+    if (!key) { licenseStatus("Paste your license key first.", false); return; }
+    licenseStatus("Checking with the server…");
+    try {
+      const data = await proApi({ action: "license-check", licenseKey: key });
+      setLicenseKey(key);
+      licenseStatus("Pro active ✓ License valid until " + String(data.expiresAt || "").slice(0, 10) + ".", true);
+      toast("Pro license verified");
+    } catch (err) {
+      licenseStatus(err.message, false);
+    }
+  });
+}
+
+/* Multi-page build (Pro) from the blueprint panel */
+if ($("multipageBtn")) $("multipageBtn").addEventListener("click", async () => {
+  if (state.busy || !state.blueprint) return;
+  if (state.outputType === "game") {
+    showError("Multi-page projects are for websites and web apps. Switch the output type to Website or Web App, study again, then build multi-page.");
+    return;
+  }
+  let key;
+  try { key = await requireLicense(); } catch (e) { return; }
+  showError("");
+  const blueprint = currentBlueprint();
+  state.blueprint = blueprint;
+  setSteps(2, 2);
+  setBusy(true, "Building your multi-page project (Pro)…");
+  try {
+    const data = await proApi({
+      action: "multipage",
+      licenseKey: key,
+      outputType: state.outputType,
+      blueprint,
+      pageCount: parseInt($("pageCount").value, 10) || 4,
+    });
+    const first = data.pages && data.pages[0];
+    acceptResult({
+      ...data,
+      html: first ? first.html : "",
+      combined_html: first ? first.preview_html : "",
+    });
+    renderPages();
+    toast("Multi-page project built — " + data.pages.length + " pages");
+  } catch (err) {
+    showError(err.message || "Multi-page build failed. Your blueprint is safe — try again.");
+    setSteps(1, 1);
+  } finally {
+    setBusy(false);
+  }
+});
+
+function renderPages() {
+  const box = $("pagesBox");
+  const list = $("pagesList");
+  if (!box || !list) return;
+  const pages = state.result && state.result.pages;
+  box.hidden = !pages || !pages.length;
+  list.textContent = "";
+  if (!pages) return;
+  pages.forEach((page, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-ghost btn-small" + (i === 0 ? " active" : "");
+    btn.textContent = page.path;
+    btn.addEventListener("click", () => {
+      list.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+      els.generatedFrame.srcdoc = page.preview_html;
+      state.result.html = page.html;
+      state.result.combined_html = page.preview_html;
+      showTab(state.activeTab);
+    });
+    list.appendChild(btn);
+  });
+}
+
+/* Deep refine (Pro): second audit-and-fix pass on the server */
+if ($("deepRefineBtn")) $("deepRefineBtn").addEventListener("click", async () => {
+  if (state.busy || !state.result) return;
+  let key;
+  try { key = await requireLicense(); } catch (e) { return; }
+  showError("");
+  setSteps(3, 2);
+  setBusy(true, "Deep refining — two passes through the forge (Pro)…");
+  try {
+    const data = await proApi({
+      action: "deep-refine",
+      licenseKey: key,
+      outputType: state.outputType,
+      blueprint: state.blueprint ? currentBlueprint() : {},
+      mode: els.refineInput.value.trim() ? "custom" : "beautify",
+      instruction: els.refineInput.value.trim() || undefined,
+      current: {
+        html: state.result.html || "",
+        css: state.result.css || "",
+        js: state.result.js || "",
+      },
+    });
+    acceptResult(data);
+    renderPages();
+    toast("Deep refine done — preview, check and code updated");
+  } catch (err) {
+    showError(err.message || "Deep refine failed. Your current build is untouched.");
+    setSteps(4, -1);
+  } finally {
+    setBusy(false);
+  }
+});
+
+function downloadBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* Multi-file ZIP (Pro): the server verifies the license, then zips. */
+if ($("zipBtn")) $("zipBtn").addEventListener("click", async () => {
+  if (!state.result) return;
+  let key;
+  try { key = await requireLicense(); } catch (e) { return; }
+  const files = window.ReforgeGitHub.buildProjectFiles(state.result);
+  try {
+    const res = await fetch(API_BASE + "/api/pro", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "zip", licenseKey: key, files,
+        name: window.ReforgeGitHub.slugify(state.result.title),
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || ("ZIP failed (HTTP " + res.status + ")."));
+    }
+    downloadBlob(await res.blob(), window.ReforgeGitHub.slugify(state.result.title) + ".zip");
+    toast("Downloading multi-file ZIP");
+  } catch (err) {
+    licenseStatus(err.message, false);
+    showError(err.message);
+  }
+});
+
+/* Project export (Pro) / import (free for everyone) */
+if ($("exportBtn")) $("exportBtn").addEventListener("click", async () => {
+  if (!state.result) return;
+  let key;
+  try { key = await requireLicense(); } catch (e) { return; }
+  try {
+    const data = await proApi({
+      action: "export",
+      licenseKey: key,
+      project: {
+        title: state.result.title,
+        summary: state.result.summary,
+        outputType: state.outputType,
+        blueprint: state.blueprint,
+        html: state.result.html, css: state.result.css, js: state.result.js,
+        pages: state.result.pages,
+      },
+    });
+    downloadBlob(new Blob([data.content], { type: "application/json" }), data.filename || "reforge-project.json");
+    toast("Project file exported — import it here anytime, free");
+  } catch (err) {
+    licenseStatus(err.message, false);
+    showError(err.message);
+  }
+});
+
+if ($("importFile")) $("importFile").addEventListener("change", () => {
+  const file = $("importFile").files[0];
+  $("importFile").value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onerror = () => showError("Could not read that project file.");
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result || ""));
+      if (data.format !== "reforge-anything-project") {
+        throw new Error("That is not a Reforge Anything project file.");
+      }
+      state.outputType = OUTPUT_LABELS[data.outputType] ? data.outputType : "website";
+      selectOutput(state.outputType);
+      if (data.blueprint) state.blueprint = data.blueprint;
+      state.sourceSnapshot = { kind: "history" };
+      const pages = Array.isArray(data.pages) && data.pages.length
+        ? data.pages.map((p) => ({
+            path: p.path, title: p.title, html: p.html,
+            document_html: window.ReforgeGitHub.buildProjectFiles(
+              { title: p.title, html: p.html, css: data.css, js: data.js })[0].content,
+            preview_html: "",
+          }))
+        : null;
+      // Rebuild previews locally from the imported parts.
+      const combined = (title, html) => "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+        + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>"
+        + escHtml(title || data.title || "Imported project") + "</title><style>"
+        + String(data.css || "").replace(/<\/style/gi, "<\\/style") + "</style></head><body>"
+        + String(html || "") + "<script>" + String(data.js || "").replace(/<\/script/gi, "<\\/script")
+        + "<\/script></body></html>";
+      if (pages) pages.forEach((p) => { p.preview_html = combined(p.title, p.html); });
+      state.result = {
+        title: data.title || "Imported project",
+        summary: data.summary || "",
+        html: data.html || (pages ? pages[0].html : ""),
+        css: data.css || "", js: data.js || "",
+        combined_html: combined(data.title, data.html || (pages ? pages[0].html : "")),
+        check: null,
+        pages,
+      };
+      showError("");
+      renderResult();
+      renderPages();
+      setSteps(4, -1);
+      toast("Project imported — welcome back");
+      scrollToEl(els.workspace);
+    } catch (err) {
+      showError(err.message || "Could not import that file.");
+    }
+  };
+  reader.readAsText(file);
+});
+
+/* GitHub publish (Pro): token stays in this tab (sessionStorage),
+   goes only to api.github.com. License is checked on our server first. */
+if ($("ghToken")) {
+  try { $("ghToken").value = sessionStorage.getItem(GH_TOKEN_STORAGE) || ""; } catch (e) { /* ignore */ }
+  $("ghForgetBtn").addEventListener("click", () => {
+    $("ghToken").value = "";
+    try { sessionStorage.removeItem(GH_TOKEN_STORAGE); } catch (e) { /* ignore */ }
+    $("ghStatus").textContent = "Token forgotten in this tab.";
+  });
+  $("ghPublishBtn").addEventListener("click", async () => {
+    if (!state.result) return;
+    const status = $("ghStatus");
+    let key;
+    try { key = await requireLicense(); } catch (e) { return; }
+    const token = $("ghToken").value.trim();
+    if (!token) {
+      status.textContent = "Paste your GitHub token first — it stays in this tab only and goes only to GitHub.";
+      return;
+    }
+    try { sessionStorage.setItem(GH_TOKEN_STORAGE, token); } catch (e) { /* ignore */ }
+    const repoName = $("ghRepo").value.trim() || window.ReforgeGitHub.slugify(state.result.title);
+    $("ghRepo").value = repoName;
+    $("ghPublishBtn").disabled = true;
+    $("ghPublishLabel").textContent = "Publishing…";
+    status.textContent = "Checking your Pro license, then talking to GitHub from your browser…";
+    try {
+      await proApi({ action: "license-check", licenseKey: key });
+      const files = window.ReforgeGitHub.buildProjectFiles(state.result);
+      const out = await window.ReforgeGitHub.publishToGitHub({
+        token, repoName, files,
+        description: state.result.summary || "Built with Reforge Anything",
+      });
+      status.innerHTML = "Published ✓ Repository: <a href=\"" + escHtml(out.repoUrl)
+        + "\" target=\"_blank\" rel=\"noopener\">" + escHtml(out.owner + "/" + out.repo) + "</a>"
+        + (out.pagesUrl
+          ? "<br>Live site (GitHub Pages): <a href=\"" + escHtml(out.pagesUrl)
+            + "\" target=\"_blank\" rel=\"noopener\">" + escHtml(out.pagesUrl) + "</a>"
+          : "")
+        + "<br>" + escHtml(out.pagesNote);
+      toast("Published to GitHub");
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      $("ghPublishBtn").disabled = false;
+      $("ghPublishLabel").textContent = "Create repo & publish";
+    }
+  });
+}
+
+/* Payment methods + claim form (details come from the server env,
+   never from this repo) */
+let payMethods = [];
+function renderPayInstructions() {
+  const select = $("payMethod");
+  const box = $("payInstructions");
+  if (!select || !box) return;
+  const method = payMethods.find((m) => m.id === select.value);
+  box.textContent = method
+    ? method.detail
+    : "Payment details could not be loaded — email hello@moinulstudio.xyz and we will send them.";
+}
+if ($("payMethod")) {
+  $("payMethod").addEventListener("change", renderPayInstructions);
+  proApi({ action: "config" }).then((config) => {
+    if (config.whatsappUrl) {
+      document.querySelectorAll("[data-wa-text]").forEach((link) => {
+        link.href = config.whatsappUrl + "?text=" + link.dataset.waText;
+      });
+    }
+    payMethods = config.methods || [];
+    const select = $("payMethod");
+    select.textContent = "";
+    payMethods.forEach((m) => {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.label;
+      select.appendChild(opt);
+    });
+    renderPayInstructions();
+    if (!config.claimReady) {
+      $("claimStatus").textContent =
+        "Heads-up: online claim storage is being set up. If submitting fails, email your payment details to "
+        + (config.supportEmail || "hello@moinulstudio.xyz") + " and we will activate Pro manually.";
+    }
+  }).catch(() => renderPayInstructions());
+}
+
+if ($("claimForm")) $("claimForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = $("claimForm");
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.plan = "pro-30d";
+  const status = $("claimStatus");
+  if (!String(data.name || "").trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email || "")
+    || !String(data.reference || "").trim()) {
+    status.textContent = "Please fill in your name, a valid email, and the transaction ID after paying.";
+    return;
+  }
+  $("claimBtn").disabled = true;
+  $("claimLabel").textContent = "Sending claim…";
+  status.textContent = "Sending your claim for manual checking…";
+  try {
+    const out = await proApi({ action: "claim", ...data });
+    status.innerHTML = escHtml(out.message)
+      + (out.id ? "<br><strong>Your Claim ID:</strong> <span class=\"license-key-out\">" + escHtml(out.id) + "</span>" : "");
+    form.reset();
+    renderPayInstructions();
+    const idInput = document.querySelector("#claimStatusForm input[name=id]");
+    const emailInput = document.querySelector("#claimStatusForm input[name=email]");
+    if (idInput && out.id) idInput.value = out.id;
+    if (emailInput) emailInput.value = data.email;
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    $("claimBtn").disabled = false;
+    $("claimLabel").textContent = "Submit claim — Pro $19 / ৳999";
+  }
+});
+
+if ($("claimStatusForm")) $("claimStatusForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData($("claimStatusForm")).entries());
+  const out = $("claimStatusResult");
+  out.textContent = "Checking…";
+  try {
+    const res = await proApi({ action: "claim-status", id: data.id, email: data.email });
+    out.innerHTML = escHtml(res.message)
+      + (res.licenseKey
+        ? "<br><span class=\"license-key-out\">" + escHtml(res.licenseKey) + "</span>"
+          + (res.expiresAt ? "<br>Valid until " + escHtml(String(res.expiresAt).slice(0, 10)) + "." : "")
+        : "");
+    if (res.licenseKey) {
+      setLicenseKey(res.licenseKey);
+      licenseStatus("Pro license saved in this browser — build something, then use the Pro tools.", true);
+    }
+  } catch (err) {
+    out.textContent = err.message;
+  }
+});
+
+/* Owner admin (unlinked #owner route; server requires ADMIN_KEY) */
+function mountAdmin() {
+  if ($("adminPanel")) return;
+  const sec = document.createElement("section");
+  sec.className = "claim-box";
+  sec.id = "adminPanel";
+  sec.innerHTML = `
+    <div class="panel-head"><span class="stamp stamp-small">Owner</span>
+    <span class="panel-head-note">Pro claims admin — key is never stored in this browser</span></div>
+    <form id="adminForm" novalidate>
+      <div class="claim-grid">
+        <label>Admin key <input id="adminKey" type="password" autocomplete="off"></label>
+      </div>
+      <button type="submit" class="btn-ghost" id="adminLoadBtn">Load claims</button>
+      <p class="field-note" id="adminStatus" role="status"></p>
+    </form>
+    <div id="adminOut"></div>`;
+  document.querySelector("main").appendChild(sec);
+  sec.scrollIntoView();
+
+  const adminHeaders = () => ({ "x-admin-key": $("adminKey").value.trim() });
+  async function loadClaims() {
+    const status = $("adminStatus");
+    status.textContent = "Loading…";
+    try {
+      const data = await proApi({ action: "admin-list" }, adminHeaders());
+      status.textContent = data.claims.length + " claim(s) found.";
+      $("adminOut").innerHTML = data.claims.map((c) => `
+        <article class="admin-claim">
+          <p><strong>${escHtml(c.name)}</strong> · ${escHtml(c.email)} · <strong>${escHtml(c.status)}</strong></p>
+          <p>${escHtml(c.createdAt)} · ${escHtml(c.method)} · ref: ${escHtml(c.reference)} · plan: ${escHtml(c.plan)}</p>
+          ${c.note ? `<p>${escHtml(c.note)}</p>` : ""}
+          ${c.licenseKey ? `<p>License: <code>${escHtml(c.licenseKey)}</code> until ${escHtml(String(c.licenseExpiresAt || "").slice(0, 10))}</p>` : ""}
+          <p class="pro-actions">
+            <button type="button" class="btn-ghost btn-small" data-act="approve" data-id="${escHtml(c.id)}">Approve + issue key</button>
+            <button type="button" class="btn-ghost btn-small" data-act="reject" data-id="${escHtml(c.id)}">Reject</button>
+            <button type="button" class="btn-ghost btn-small" data-act="revoke" data-id="${escHtml(c.id)}">Revoke license</button>
+          </p>
+        </article>`).join("") || "<p>No claims yet.</p>";
+      $("adminOut").querySelectorAll("[data-act]").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            if (btn.dataset.act === "revoke") {
+              await proApi({ action: "admin-revoke", id: btn.dataset.id }, adminHeaders());
+            } else {
+              await proApi({ action: "admin-decide", id: btn.dataset.id, decision: btn.dataset.act }, adminHeaders());
+            }
+            await loadClaims();
+          } catch (err) {
+            status.textContent = err.message;
+            btn.disabled = false;
+          }
+        }));
+    } catch (err) {
+      status.textContent = err.message;
+    }
+  }
+  $("adminForm").addEventListener("submit", (e) => { e.preventDefault(); loadClaims(); });
+}
+if (location.hash === "#owner") mountAdmin();
+window.addEventListener("hashchange", () => { if (location.hash === "#owner") mountAdmin(); });
