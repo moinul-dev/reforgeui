@@ -226,3 +226,5 @@ to the Worker URL.
 
 > Note: after adding or changing a Cloudflare secret (for example the
 > owner-admin secret), trigger a fresh deployment so Pages picks it up.
+
+> Deployment note (2026-12-30): redeploy to apply updated owner-admin secret and support email.
