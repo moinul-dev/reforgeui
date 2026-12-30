@@ -1296,7 +1296,7 @@ function requireAdmin(request, env) {
   if (!env || !env.ADMIN_KEY) {
     throw new HttpError(503, "Owner admin is not configured yet (ADMIN_KEY secret missing).");
   }
-  if (!timingSafeEqual(request.headers.get("x-admin-key") || "", env.ADMIN_KEY)) {
+  if (!timingSafeEqual((request.headers.get("x-admin-key") || "").trim(), String(env.ADMIN_KEY).trim())) {
     throw new HttpError(401, "Wrong admin key.");
   }
 }
