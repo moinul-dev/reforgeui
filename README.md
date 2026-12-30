@@ -223,3 +223,6 @@ and GitHub publish with a mocked fetch.
 Standalone Worker instead: `npx wrangler deploy`, then
 `npx wrangler secret put GEMINI_API_KEY`, and set `API_BASE` in `app.js`
 to the Worker URL.
+
+> Note: after adding or changing a Cloudflare secret (for example the
+> owner-admin secret), trigger a fresh deployment so Pages picks it up.
