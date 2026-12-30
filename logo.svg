@@ -1,10 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="ReforgeUI logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Reforge Anything logo">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#ff7a1a"/>
       <stop offset="1" stop-color="#ffb347"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#g)"/>
-  <text x="32" y="45" font-family="Inter, Arial, sans-serif" font-size="36" font-weight="800" text-anchor="middle" fill="#140a02">R</text>
+  <rect width="64" height="64" fill="url(#g)"/>
+  <text x="29" y="47" font-family="Archivo, Arial, sans-serif" font-size="40" font-weight="900" text-anchor="middle" fill="#140a02">R</text>
+  <path d="M50 6l2.2 5.8L58 14l-5.8 2.2L50 22l-2.2-5.8L42 14l5.8-2.2z" fill="#140a02"/>
+  <rect x="8" y="54" width="34" height="4" fill="#140a02"/>
 </svg>
